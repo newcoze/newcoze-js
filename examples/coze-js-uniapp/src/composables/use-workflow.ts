@@ -26,7 +26,6 @@ export function useWorkflow() {
           parameters: {
             norco: 'JavaScript',
           },
-          bot_id: import.meta.env.VITE_COZE_BOT_ID || '',
         },
         {
           signal: controller.value?.signal,

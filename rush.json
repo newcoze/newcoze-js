@@ -412,25 +412,8 @@
       "projectFolder": "examples/coze-js-node"
     },
     {
-      "packageName": "@coze/api-web-example",
-      "projectFolder": "examples/coze-js-web"
-    },
-    {
-      "packageName": "@coze/realtime-quickstart-vue",
-      "projectFolder": "examples/realtime-quickstart-vue"
-    },
-    {
-      "packageName": "@coze/realtime-quickstart-react",
-      "projectFolder": "examples/realtime-quickstart-react"
-    },
-    {
       "packageName": "@coze/realtime-websocket",
       "projectFolder": "examples/realtime-websocket"
-    },
-    {
-      "packageName": "@coze/realtime-api",
-      "projectFolder": "packages/realtime-api",
-      "shouldPublish": true
     },
     {
       "packageName": "@coze/chat-sdk",
@@ -449,20 +432,8 @@
       "shouldPublish": true
     },
     {
-      "packageName": "@coze/realtime-api-example",
-      "projectFolder": "examples/realtime-console"
-    },
-    {
-      "packageName": "@coze/realtime-call-up",
-      "projectFolder": "examples/realtime-call-up"
-    },
-    {
       "packageName": "@coze/taro-api-example",
       "projectFolder": "examples/coze-js-taro"
-    },
-    {
-      "packageName": "@coze/taro-api-example3",
-      "projectFolder": "examples/coze-js-taro3"
     },
     {
       "packageName": "@coze/coze-js-uniapp",
@@ -471,10 +442,6 @@
     {
       "packageName": "@coze/simult-extension",
       "projectFolder": "examples/simult-extension"
-    },
-    {
-      "packageName": "@coze/fact-check-extension",
-      "projectFolder": "examples/fact-check-extension"
     }
   ]
 }

@@ -20,8 +20,6 @@ export class AsyncSendMessage extends MultiSendMessage {
       this._checkTimeout();
       const chatStream = await this.chatService.asyncChat(
         {
-          bot_id: this.botId,
-          user_id: this.userId,
           additional_messages: [...(historyMessages || []), message],
           conversation_id: this.conversationId,
           connector_id: this.connectorId,

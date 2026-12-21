@@ -8,13 +8,12 @@ export class Conversations extends APIResource {
    * Create a conversation. Conversation is an interaction between an agent and a user, including one or more messages. | 调用接口创建一个会话。
    * @docs en: https://www.coze.com/docs/developer_guides/create_conversation?_lang=en
    * @docs zh: https://www.coze.cn/docs/developer_guides/create_conversation?_lang=zh
-   * @param params - Required The parameters for creating a conversation | 创建会话所需的参数
+   * @param params - Optional The parameters for creating a conversation | 创建会话所需的参数
    * @param params.messages - Optional Messages in the conversation. | 会话中的消息内容。
    * @param params.meta_data - Optional Additional information when creating a message. | 创建消息时的附加消息。
-   * @param params.bot_id - Optional Bind and isolate conversation on different bots. | 绑定和隔离不同Bot的会话。
    * @returns Information about the created conversation. | 会话的基础信息。
    */
-  async create(params: CreateConversationReq, options?: RequestOptions) {
+  async create(params?: CreateConversationReq, options?: RequestOptions) {
     const apiUrl = '/v1/conversation/create';
     const response = await this._client.post<
       CreateConversationReq,
@@ -41,15 +40,14 @@ export class Conversations extends APIResource {
     return response.data;
   }
   /**
-   * List all conversations. | 列出 Bot 下所有会话。
+   * List all conversations in the current space. | 列出当前空间下的所有会话。
    * @param params
-   * @param params.bot_id - Required Bot ID. | Bot ID。
    * @param params.page_num - Optional The page number. | 页码，默认值为 1。
    * @param params.page_size - Optional The number of conversations per page. | 每页的会话数量，默认值为 50。
    * @returns Information about the conversations. | 会话的信息。
    */
   async list(
-    params: ListConversationReq,
+    params?: ListConversationReq,
     options?: RequestOptions,
   ): Promise<ListConversationsData> {
     const apiUrl = '/v1/conversations';
@@ -83,11 +81,9 @@ export class Conversations extends APIResource {
 export interface CreateConversationReq {
   messages?: EnterMessage[];
   meta_data?: MetaDataType;
-  bot_id?: string;
 }
 
 export interface ListConversationReq {
-  bot_id: string;
   page_num?: number;
   page_size?: number;
 }

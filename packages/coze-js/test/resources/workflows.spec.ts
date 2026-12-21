@@ -6,7 +6,7 @@ import {
 } from '../../src/resources/workflows/runs/runs';
 import { WorkflowEvent } from '../../src/resources/workflows/runs/runs';
 import { Workflows } from '../../src/resources/workflows/index';
-import { ChatEventType, RoleType } from '../../src/resources/chat/chat.js';
+import { ChatEventType, RoleType } from '../../src/resources/types.js';
 import { CozeAPI } from '../../src/index';
 
 describe('Workflows', () => {
@@ -26,7 +26,6 @@ describe('Workflows', () => {
 
         const params: RunWorkflowReq = {
           workflow_id: 'workflow-id',
-          bot_id: 'bot-id',
           parameters: { key: 'value' },
           ext: { extra: 'info' },
         };

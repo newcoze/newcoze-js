@@ -1,13 +1,9 @@
-import { Chat } from './chat/index';
 import { Audio } from './audio/index';
 import { APIResource } from '../resource';
 
 export class Websockets extends APIResource {
   audio: Audio = new Audio(this._client);
-  chat: Chat = new Chat(this._client);
 }
-
-export { type CreateChatWsReq, type CreateChatWsRes } from './chat/index';
 
 export {
   type CreateTranscriptionsWsReq,

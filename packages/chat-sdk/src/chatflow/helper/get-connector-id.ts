@@ -1,8 +1,7 @@
 import { type IChatFlowProps } from '../type';
 
 export const getConnectorId = (props: IChatFlowProps) => {
-  const { project } = props;
-  const { mode, connectorId } = project || {};
+  const { mode, connectorId } = props;
   if (connectorId) {
     return connectorId || '';
   }

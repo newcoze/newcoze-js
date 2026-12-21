@@ -19,38 +19,26 @@ pnpm install @coze/taro-api @coze/api
 ### 2. Basic Usage
 
 ```javascript
-import { COZE_COM_BASE_URL, RoleType, ChatStatus } from '@coze/api';
+import { COZE_COM_BASE_URL, WorkflowEventType } from '@coze/api';
 import { CozeAPI } from '@coze/taro-api';
 
-// Initialize client with your Personal Access Token
+// Initialize client with your Space-bound API Key
 const client = new CozeAPI({
-  token: 'your_pat_token', // Get your PAT from https://www.coze.com/open/oauth/pats
+  token: 'your_api_key',
   baseURL: COZE_COM_BASE_URL,
 });
 
-// Simple chat example
-async function quickChat() {
-  try {
-    const v = await client.chat.createAndPoll({
-      bot_id: 'your_bot_id',
-      additional_messages: [
-        {
-          role: RoleType.User,
-          content: 'Hello!',
-          content_type: 'text',
-        },
-      ],
-    });
+// Streaming workflow example
+async function runWorkflow() {
+  const stream = await client.workflows.runs.stream({
+    workflow_id: 'your_workflow_id',
+    parameters: { input: 'Hello!' },
+  });
 
-    if (v.chat.status === ChatStatus.COMPLETED) {
-      for (const item of v.messages) {
-        console.log('[%s]:[%s]:%s', item.role, item.type, item.content);
-      }
-      console.log('usage', v.chat.usage);
+  for await (const event of stream) {
+    if (event.event === WorkflowEventType.MESSAGE) {
+      console.log(event.data);
     }
-  } catch (error) {
-    console.error('Chat error:', error);
-    throw error;
   }
 }
 ```
@@ -62,15 +50,15 @@ async function quickChat() {
 
 ## Advanced Usage
 
-### Streaming Chat
+### Streaming Workflow Chat
 
 ```javascript
-import { ChatEventType } from '@coze/api';
+import { ChatEventType, RoleType } from '@coze/api';
 import { CozeAPI } from '@coze/taro-api';
 
-async function streamChat() {
-  const stream = await client.chat.stream({
-    bot_id: 'your_bot_id',
+async function streamWorkflowChat() {
+  const stream = await client.workflows.chat.stream({
+    workflow_id: 'your_workflow_id',
     additional_messages: [
       {
         role: RoleType.User,
@@ -95,38 +83,41 @@ import { COZE_COM_BASE_URL } from '@coze/api';
 import { CozeAPI } from '@coze/taro-api';
 
 const client = new CozeAPI({
-  token: 'your_pat_token', // https://www.coze.com/open/oauth/pats
+  token: 'your_api_key',
   baseURL: COZE_COM_BASE_URL,
   onBeforeAPICall: () => {
-    return { token: 'your_new_pat_token' };
+    return { token: 'your_new_api_key' };
   },
 });
 ```
 
-### Abort streaming chat
+### Abort streaming workflow chat
 
 ```javascript
-import { ChatEventType } from '@coze/api';
+import { ChatEventType, RoleType } from '@coze/api';
 import { CozeAPI, AbortController } from '@coze/taro-api';
 
-async function streamChat() {
+async function streamWorkflowChat() {
   const controller = new AbortController();
   setTimeout(() => {
     controller.abort();
   }, 10);
 
-  const stream = await client.chat.stream({
-    bot_id: 'your_bot_id',
-    additional_messages: [
-      {
-        role: RoleType.User,
-        content: 'Hello!',
-        content_type: 'text',
-      },
-    ],
-  }, {
-    signal: controller.signal,
-  });
+  const stream = await client.workflows.chat.stream(
+    {
+      workflow_id: 'your_workflow_id',
+      additional_messages: [
+        {
+          role: RoleType.User,
+          content: 'Hello!',
+          content_type: 'text',
+        },
+      ],
+    },
+    {
+      signal: controller.signal,
+    },
+  );
 
   for await (const part of stream) {
     if (part.event === ChatEventType.CONVERSATION_MESSAGE_DELTA) {

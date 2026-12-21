@@ -1,7 +1,7 @@
 import type {
   CozeAPI,
   StreamChatData,
-  StreamChatReq,
+  ChatWorkflowReq,
   RequestOptions,
   CreateFileReq,
   FileObject,
@@ -55,7 +55,8 @@ export interface IChatService {
     options?: RequestOptions,
   ) => Promise<{ text: string }>;
   asyncChat: (
-    params: StreamChatReq & {
+    params: Omit<ChatWorkflowReq, 'workflow_id'> & {
+      workflow_id?: string;
       connector_id?: string;
       suggestPromoteInfo?: SuggestPromoteInfo;
     },

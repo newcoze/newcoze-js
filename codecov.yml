@@ -49,18 +49,6 @@ component_management:
           target: 90%
           threshold: 10%
 
-    - component_id: realtime-api # this is an identifier that should not be changed
-      name: realtime-api # this is a display name, and can be changed freely
-      paths:
-        - packages/realtime-api/**
-      statuses:
-        - type: project
-          target: 90%
-          threshold: 1%
-        - type: patch
-          target: 90%
-          threshold: 10%
-
     - component_id: chat-sdk # this is an identifier that should not be changed
       name: chat-sdk # this is a display name, and can be changed freely
       paths:

@@ -75,7 +75,6 @@ export abstract class RawSendMessage implements ISendMessage {
       role: RoleType.User,
       conversation_id: this.conversationId,
       section_id: this.sectionId,
-      bot_id: this.botId,
       chat_id: '',
       localId: nanoid(),
       meta_data: {},
@@ -84,6 +83,7 @@ export abstract class RawSendMessage implements ISendMessage {
       created_at: Date.now(),
       updated_at: Date.now(),
       type: 'question',
+      reasoning_content: '',
     };
   }
   abstract sendRawMessage(
@@ -100,7 +100,6 @@ export abstract class RawSendMessage implements ISendMessage {
       role: RoleType.User,
       conversation_id: this.conversationId,
       section_id: this.sectionId,
-      bot_id: this.botId,
       chat_id: this.messageSended.chat_id,
       localId: nanoid(),
       meta_data: {},
@@ -109,6 +108,7 @@ export abstract class RawSendMessage implements ISendMessage {
       created_at: Date.now(),
       updated_at: Date.now(),
       type: 'answer',
+      reasoning_content: '',
     };
   }
 

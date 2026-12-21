@@ -23,4 +23,4 @@ const client = new CozeAPI({
 });
 
 // Example of how to use the client (commented out)
-// e.g. client.chat.stream(...);
+// e.g. client.workflows.runs.stream(...);

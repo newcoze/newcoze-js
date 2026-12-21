@@ -3,9 +3,8 @@ import type {
   CreateFileReq,
   RequestOptions,
   FileObject,
-  StreamChatReq,
+  ChatWorkflowReq,
   StreamChatData,
-  APIError,
   CozeAPI,
 } from '@coze/api';
 
@@ -31,7 +30,6 @@ export class ChatService implements IChatService {
   async createNewConversation() {
     const { id: conversationId, last_section_id: sectionId = '' } =
       await this.apiClient.conversations.create({
-        bot_id: this.appId,
         // @ts-expect-error -- linter-disable-autofix
         connector_id: this.connectorId,
       });
@@ -44,27 +42,15 @@ export class ChatService implements IChatService {
     return { sectionId };
   }
   async getAppInfo(): Promise<ChatInfo> {
-    try {
-      const result = await this.apiClient.bots.retrieve({
-        bot_id: this.appId,
-        // @ts-expect-error -- linter-disable-autofix
-        connector_id: this.connectorId,
-      });
-      return {
-        appId: this.appId,
-        type: this.chatType,
-        ...result,
-      };
-    } catch (error) {
-      const err = error as APIError;
-      throw new MiniChatError(err.code || -1, err.message);
-    }
+    return {
+      appId: this.appId,
+      type: this.chatType,
+    };
   }
   async getOrCreateConversationId() {
     const { data: conversationRes } = (await this.apiClient.get(
       '/v1/conversations',
       {
-        bot_id: this.appId,
         connector_id: this.connectorId,
         page_num: 1,
         page_size: 1,
@@ -131,13 +117,20 @@ export class ChatService implements IChatService {
     }
   }
   asyncChat(
-    params: StreamChatReq & {
+    params: Omit<ChatWorkflowReq, 'workflow_id'> & {
+      workflow_id?: string;
       connector_id?: string;
       suggestPromoteInfo?: SuggestPromoteInfo;
     },
     options?: RequestOptions,
   ): AsyncIterable<StreamChatData> {
-    return this.apiClient.chat.stream(params, options);
+    return this.apiClient.workflows.chat.stream(
+      {
+        ...params,
+        workflow_id: params.workflow_id || this.appId,
+      } as ChatWorkflowReq,
+      options,
+    );
   }
   upload(params: CreateFileReq, options?: RequestOptions): Promise<FileObject> {
     return this.apiClient.files.upload(params, options);

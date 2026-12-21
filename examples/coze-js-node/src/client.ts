@@ -9,7 +9,6 @@ if (!(key in config)) {
 }
 
 const apiKey = process.env.COZE_API_KEY || config[key].auth.pat.COZE_API_KEY;
-const botId = process.env.COZE_BOT_ID || config[key].COZE_BOT_ID;
 const spaceId = process.env.COZE_SPACE_ID || config[key].COZE_SPACE_ID;
 const workflowId = process.env.COZE_WORKFLOW_ID || config[key].COZE_WORKFLOW_ID;
 const baseURL = process.env.COZE_BASE_URL || config[key].COZE_BASE_URL;
@@ -31,7 +30,6 @@ async function sleep(ms: number) {
 
 export {
   client,
-  botId,
   spaceId,
   workflowId,
   sleep,

@@ -32,7 +32,7 @@ export class CozeAPI extends InnerCozeAPI {
     super({ ...options });
 
     // 注册 WebSocket 适配器
-    // 这确保了 client.websockets.chat.create() 等高级 API 可以正常工作
+    // 这确保了 client.websockets.audio.* 等高级 API 可以正常工作
     registerUniAppWebSocket();
 
     this.axiosInstance = axios.create({

@@ -1,7 +1,7 @@
 {
   "name": "@coze/quickstart-oauth-server",
   "version": "1.0.0",
-  "description": "coze-api & realtime-api quickstart oauth server",
+  "description": "coze-api quickstart oauth server",
   "license": "ISC",
   "author": "",
   "type": "module",

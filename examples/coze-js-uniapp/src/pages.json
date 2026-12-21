@@ -7,13 +7,6 @@
       }
     },
     {
-      "path": "pages/chat/index",
-      "style": {
-        "navigationBarTitleText": "实时语音聊天 WebSocket",
-        "navigationStyle": "default"
-      }
-    },
-    {
       "path": "pages/transcription/index",
       "style": {
         "navigationBarTitleText": "实时语音转写 WebSocket",

@@ -17,7 +17,6 @@ import { ChatFlowFramework } from '@/chatflow';
 import styles from './index.module.less';
 
 interface EnvInfo {
-  appId: string;
   workflowId: string;
   apiBaseUrl: string;
   tokenType: string;
@@ -26,7 +25,6 @@ interface EnvInfo {
   cdnBaseUrlPath: string;
 }
 const botInfo: EnvInfo = {
-  appId: process.env.TARO_APP_CHATFLOW_COZE_APP_ID ?? '',
   workflowId: process.env.TARO_APP_CHATFLOW_COZE_WORKFLOW_ID ?? '',
   apiBaseUrl: process.env.TARO_APP_CHATFLOW_COZE_API_BASE_URL ?? '',
   conversationName: process.env.TARO_APP_CHATFLOW_COZE_CONVERSATION_NAME ?? '',
@@ -57,15 +55,6 @@ export default function Index() {
     id: 'ID1234567890',
     name: 'CozeUser',
     avatar: UserIcon,
-  });
-  const [project, setProject] = useState<IChatFlowProps['project']>({
-    id: botInfo.appId,
-    type: 'app',
-    conversationName: botInfo.conversationName || 'Default',
-    //name: 'Coze',
-    mode: 'draft',
-    connectorId: '10000126',
-    onBoarding,
   });
   const [areaUi, setAreaUi] = useState<IChatFlowProps['areaUi']>({
     layout: 'pc',
@@ -111,7 +100,6 @@ export default function Index() {
   });
   console.log('chatflow props:', {
     workflow,
-    project,
     userInfo,
     areaUi,
     setting,
@@ -120,7 +108,6 @@ export default function Index() {
   console.log('chatflow test func', {
     setOnBoarding,
     setUserInfo,
-    setProject,
     setAreaUi,
     setWorkflow,
   });
@@ -138,11 +125,11 @@ export default function Index() {
         <ChatFlowFramework
           {...{
             workflow,
-            project: {
-              ...project,
-              caller: 'CANVAS',
-              onBoarding,
-            },
+            conversationName: botInfo.conversationName || 'Default',
+            mode: 'draft',
+            connectorId: '10000126',
+            caller: 'CANVAS',
+            onBoarding,
             userInfo,
             areaUi,
             setting,
@@ -202,7 +189,6 @@ const ChatFlowNode = () => {
         role: RoleType.User,
         conversation_id: conversationId || '',
         section_id: sectionID,
-        bot_id: '',
         chat_id: '123',
         localId: nanoid(),
         meta_data: {},
@@ -211,6 +197,7 @@ const ChatFlowNode = () => {
         created_at: Date.now(),
         updated_at: Date.now(),
         type: 'question',
+        reasoning_content: '',
       },
     ]);
   }, []);

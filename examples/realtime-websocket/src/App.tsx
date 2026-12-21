@@ -9,7 +9,6 @@ import { useState } from 'react';
 
 import { Layout, Menu, theme, Button, Space } from 'antd';
 import {
-  MessageOutlined,
   CustomerServiceOutlined,
   ExperimentOutlined,
   MenuUnfoldOutlined,
@@ -18,11 +17,9 @@ import {
   FileTextOutlined,
 } from '@ant-design/icons';
 
-import TTSWithTranscription from './pages/tts_transcription';
 import Transcription from './pages/transcription';
 import Speech from './pages/speech';
 import SimultInterpretation from './pages/simult-interpretation';
-import Chat from './pages/chat';
 import AudioTest from './pages/audio-test';
 import logo from './logo.svg';
 import './App.css';
@@ -32,12 +29,6 @@ const isHidden = location.hostname === 'www.coze.cn';
 const menuItems = [
   {
     key: '/',
-    icon: <MessageOutlined />,
-    label: '实时语音对话',
-    title: '实时语音对话 (Chat) 演示',
-  },
-  {
-    key: '/transcription',
     icon: <CustomerServiceOutlined />,
     label: '语音识别',
     title: '语音识别 (ASR) 演示',
@@ -53,13 +44,6 @@ const menuItems = [
     icon: <CustomerServiceOutlined />,
     label: '同声传译',
     title: '多语种实时翻译 (Simult) 演示',
-    isHidden,
-  },
-  {
-    key: '/tts_transcription',
-    icon: <ExperimentOutlined />,
-    label: '语音识别+实时语音对话',
-    title: '语音识别 (ASR) +TTS',
     isHidden,
   },
   // {
@@ -207,15 +191,11 @@ function MainLayout() {
             }}
           >
             <Routes>
-              <Route path="/" element={<Chat />} />
+              <Route path="/" element={<Transcription />} />
               <Route path="/audio-test" element={<AudioTest />} />
               <Route path="/transcription" element={<Transcription />} />
               <Route path="/speech" element={<Speech />} />
               <Route path="/simult" element={<SimultInterpretation />} />
-              <Route
-                path="/tts_transcription"
-                element={<TTSWithTranscription />}
-              />
             </Routes>
           </div>
         </Content>

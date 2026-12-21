@@ -1,10 +1,3 @@
-export interface ProjectInfoResp {
-  data: {
-    icon_url: string;
-    name: string;
-  };
-}
-
 export interface BackgroundImageResp {
   theme_color?: string;
   gradient_position?: {

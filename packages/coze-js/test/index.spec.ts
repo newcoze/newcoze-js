@@ -15,8 +15,6 @@ describe('CozeAPI', () => {
   });
 
   it('should have all the expected resources', () => {
-    expect(api.bots).toBeDefined();
-    expect(api.chat).toBeDefined();
     expect(api.conversations).toBeDefined();
     expect(api.files).toBeDefined();
     expect(api.knowledge).toBeDefined();

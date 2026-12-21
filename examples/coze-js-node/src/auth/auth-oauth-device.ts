@@ -14,9 +14,9 @@ import {
   refreshOAuthToken,
 } from '@coze/api';
 
-import { streamingChat } from '../utils';
+import { streamingWorkflowChat } from '../utils';
 import config from '../config/config';
-import { botId } from '../client';
+import { workflowId } from '../client';
 
 // 'en' for https://api.coze.com, 'zh' for https://api.coze.cn
 const key = (process.env.COZE_ENV || 'en') as keyof typeof config;
@@ -71,9 +71,9 @@ async function main() {
   });
 
   // Example of how to use the client:
-  streamingChat({
+  streamingWorkflowChat({
     client,
-    botId,
+    workflowId,
     query: 'give me a joke',
   });
 }

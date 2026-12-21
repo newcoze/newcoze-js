@@ -28,7 +28,6 @@ export const useCreatePrologueMessage = (
       id: '',
       conversation_id: conversationId || '',
       section_id: nextSectionId || '',
-      bot_id: chatInfo?.appId || '',
       chat_id: '',
       role: RoleType.Assistant,
 
@@ -39,8 +38,9 @@ export const useCreatePrologueMessage = (
       created_at: 0,
       updated_at: 0,
       content,
+      reasoning_content: '',
     }),
-    [conversationId, nextSectionId, chatInfo],
+    [conversationId, nextSectionId],
   );
   const localId = useMemo(() => nanoid(), []);
   const chatMessage: ChatMessage[] = useMemo(

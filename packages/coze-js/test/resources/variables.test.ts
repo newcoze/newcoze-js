@@ -21,33 +21,8 @@ describe('Variables', () => {
       vi.spyOn(client, 'put').mockResolvedValue({ data: undefined });
 
       const params: VariableUpdateReq = {
-        app_id: 'app-123',
+        workflow_id: 'workflow-123',
         connector_id: '1024',
-        connector_uid: 'user-123',
-        data: [
-          {
-            keyword: 'testVariable',
-            value: 'testValue',
-          },
-        ],
-      };
-
-      await variables.update(params);
-
-      expect(client.put).toHaveBeenCalledWith(
-        '/v1/variables',
-        params,
-        false,
-        undefined,
-      );
-    });
-
-    it('should update variables with bot_id instead of app_id', async () => {
-      vi.spyOn(client, 'put').mockResolvedValue({ data: undefined });
-
-      const params: VariableUpdateReq = {
-        bot_id: 'bot-123',
-        connector_id: '999',
         connector_uid: 'user-123',
         data: [
           {
@@ -71,7 +46,7 @@ describe('Variables', () => {
       vi.spyOn(client, 'put').mockResolvedValue({ data: undefined });
 
       const params: VariableUpdateReq = {
-        app_id: 'app-123',
+        workflow_id: 'workflow-123',
         data: [
           {
             keyword: 'testVariable',
@@ -101,7 +76,7 @@ describe('Variables', () => {
       vi.spyOn(client, 'put').mockRejectedValue(new Error(errorMessage));
 
       const params: VariableUpdateReq = {
-        app_id: 'app-123',
+        workflow_id: 'workflow-123',
         data: [
           {
             keyword: 'testVariable',
@@ -137,42 +112,10 @@ describe('Variables', () => {
       vi.spyOn(client, 'get').mockResolvedValue(mockResponse);
 
       const params: VariableRetrieveReq = {
-        app_id: 'app-123',
+        workflow_id: 'workflow-123',
         connector_id: '1024',
         connector_uid: 'user-123',
         keywords: ['testVariable'],
-      };
-
-      const result = await variables.retrieve(params);
-
-      expect(result).to.deep.equal(mockResponse.data);
-      expect(client.get).toHaveBeenCalledWith(
-        '/v1/variables',
-        params,
-        false,
-        undefined,
-      );
-    });
-
-    it('should retrieve variables with bot_id instead of app_id', async () => {
-      const mockResponse = {
-        data: {
-          items: [
-            {
-              keyword: 'testVariable',
-              value: 'testValue',
-              create_time: 1625097600,
-              update_time: 1625097600,
-            },
-          ],
-        },
-      };
-      vi.spyOn(client, 'get').mockResolvedValue(mockResponse);
-
-      const params: VariableRetrieveReq = {
-        bot_id: 'bot-123',
-        connector_id: '999',
-        connector_uid: 'user-123',
       };
 
       const result = await variables.retrieve(params);
@@ -202,7 +145,7 @@ describe('Variables', () => {
       vi.spyOn(client, 'get').mockResolvedValue(mockResponse);
 
       const params: VariableRetrieveReq = {
-        app_id: 'app-123',
+        workflow_id: 'workflow-123',
       };
 
       const options = {
@@ -231,7 +174,7 @@ describe('Variables', () => {
       vi.spyOn(client, 'get').mockResolvedValue(mockResponse);
 
       const params: VariableRetrieveReq = {
-        app_id: 'app-123',
+        workflow_id: 'workflow-123',
         keywords: ['nonExistentVariable'],
       };
 
@@ -246,7 +189,7 @@ describe('Variables', () => {
       vi.spyOn(client, 'get').mockRejectedValue(new Error(errorMessage));
 
       const params: VariableRetrieveReq = {
-        app_id: 'app-123',
+        workflow_id: 'workflow-123',
       };
 
       try {

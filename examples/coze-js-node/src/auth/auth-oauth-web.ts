@@ -32,8 +32,8 @@ const baseURL = config[key].COZE_BASE_URL;
 
 import readline from 'readline';
 
-import { streamingChat } from '../utils.js';
-import { botId } from '../client.js';
+import { streamingWorkflowChat } from '../utils.js';
+import { workflowId } from '../client.js';
 
 async function main() {
   // Generate the authentication URL using the provided parameters
@@ -97,11 +97,11 @@ async function main() {
     },
   });
 
-  // Example of how to use the client (commented out)
-  // e.g. client.chat.stream(...);
-  streamingChat({
+  // Example of how to use the client
+  // e.g. client.workflows.chat.stream(...);
+  streamingWorkflowChat({
     client,
-    botId,
+    workflowId,
     query: 'give me a joke',
   });
 }

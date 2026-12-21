@@ -65,7 +65,8 @@ describe('Conversations', () => {
       vi.spyOn(client, 'get').mockResolvedValue(mockResponse);
 
       const params = {
-        bot_id: 'test-bot-id',
+        page_num: 1,
+        page_size: 20,
       };
 
       const result = await conversations.list(params);

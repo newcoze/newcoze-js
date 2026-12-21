@@ -44,23 +44,12 @@ export class Variables extends APIResource {
 
 export interface VariableUpdateReq {
   /**
-   * Application ID
-   * Required when retrieving user variables set in an application
-   * Can be found in the URL of the application's workflow page, after the "project-ide" parameter
-   * Either app_id or bot_id must be provided, otherwise an error will be returned
+   * Workflow ID (scoped to the Space-bound API Key)
    */
-  app_id?: string;
+  workflow_id?: string;
 
   /**
-   * Bot ID
-   * Required when retrieving user variables set in a bot
-   * Can be found in the URL of the bot's development page, after the "bot" parameter
-   * Either app_id or bot_id must be provided, otherwise an error will be returned
-   */
-  bot_id?: string;
-
-  /**
-   * Channel ID for the bot or application
+   * Channel ID
    * Supported channels include:
    * - API: 1024
    * - ChatSDK: 999
@@ -70,35 +59,23 @@ export interface VariableUpdateReq {
   connector_id?: string;
 
   /**
-   * User ID for retrieving specific user's variable values
-   * Corresponds to the user_id in the ext field of the workflow execution API
+   * User identifier for updating specific variable values
    */
   connector_uid?: string;
   /**
-   * Array of user variables, cannot be empty
+   * Array of variables, cannot be empty
    */
   data: Omit<KVItem, 'create_time' | 'update_time'>[];
 }
 
 export interface VariableRetrieveReq {
   /**
-   * Application ID
-   * Required when retrieving user variables set in an application
-   * Can be found in the URL of the application's workflow page, after the "project-ide" parameter
-   * Either app_id or bot_id must be provided, otherwise an error will be returned
+   * Workflow ID (scoped to the Space-bound API Key)
    */
-  app_id?: string;
+  workflow_id?: string;
 
   /**
-   * Bot ID
-   * Required when retrieving user variables set in a bot
-   * Can be found in the URL of the bot's development page, after the "bot" parameter
-   * Either app_id or bot_id must be provided, otherwise an error will be returned
-   */
-  bot_id?: string;
-
-  /**
-   * Channel ID for the bot or application
+   * Channel ID
    * Supported channels include:
    * - API: 1024
    * - ChatSDK: 999
@@ -108,14 +85,13 @@ export interface VariableRetrieveReq {
   connector_id?: string;
 
   /**
-   * User ID for retrieving specific user's variable values
-   * Corresponds to the user_id in the ext field of the workflow execution API
+   * User identifier for retrieving specific variable values
    */
   connector_uid?: string;
 
   /**
    * List of variable names, multiple variables separated by commas
-   * If empty, returns all user variables for the bot or application
+   * If empty, returns all variables for the workflow/space
    * If a specified variable doesn't exist, it won't be included in the response
    */
   keywords?: string[];
@@ -133,8 +109,8 @@ export interface VariableData {
  */
 export interface KVItem {
   /**
-   * The name of the user variable
-   * Must be an already created and enabled user variable in the bot or application
+   * The name of the variable
+   * Must be an already created and enabled variable in the workflow
    * Cannot be set as a system variable
    */
   keyword: string;

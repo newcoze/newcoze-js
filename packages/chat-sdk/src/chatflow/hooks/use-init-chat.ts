@@ -12,7 +12,7 @@ import { ChatFlowService, getCustomAppInfo } from '../helper/chat-service';
 
 import styles from './index.module.less';
 export const useInitChat = (props: IChatFlowProps) => {
-  const { project: projectInfo, userInfo } = props;
+  const { userInfo } = props;
   const [hasReady, setHasReady] = useState(false);
   const [authProp, setAuthProp] = useState<ChatFrameworkProps['auth']>();
   const refService = useRef<ChatFlowService>();
@@ -23,8 +23,8 @@ export const useInitChat = (props: IChatFlowProps) => {
     // eslint-disable-next-line complexity
     () => ({
       chat: {
-        appId: projectInfo?.id,
-        type: projectInfo?.type === 'app' ? ChatType.App : ChatType.Bot,
+        appId: props?.workflow?.id || '',
+        type: ChatType.App,
         ...getCustomAppInfo(props),
       },
       user: userInfo,
@@ -38,7 +38,7 @@ export const useInitChat = (props: IChatFlowProps) => {
         },
         footer: {
           containerClassName:
-            props.project?.mode !== 'websdk'
+            props.mode !== 'websdk'
               ? styles['footer-container']
               : undefined,
 
@@ -105,13 +105,7 @@ export const useInitChat = (props: IChatFlowProps) => {
   useUpdateEffect(() => {
     logger.info('useInitChat reRender');
     setHasReady(false);
-  }, [
-    projectInfo?.id,
-    projectInfo?.type,
-    projectInfo?.conversationName,
-    projectInfo?.mode,
-    props?.workflow?.id,
-  ]);
+  }, [props?.conversationName, props?.mode, props?.workflow?.id]);
   return {
     hasReady,
     chatProps: Object.assign(syncModifyChatProps, { auth: authProp }),
@@ -120,15 +114,9 @@ export const useInitChat = (props: IChatFlowProps) => {
 
 function checkParam(props: IChatFlowProps) {
   let error: Error | undefined;
-  if (props?.project?.type === 'bot') {
-    if (props?.project?.mode !== 'draft') {
-      logger.error('mode must be draft when project type is bot');
-    }
-  } else {
-    if (props?.auth?.type !== 'internal') {
-      if (!props?.auth?.token) {
-        logger.error('token is required when auth type is not internal');
-      }
+  if (props?.auth?.type !== 'internal') {
+    if (!props?.auth?.token) {
+      logger.error('token is required when auth type is not internal');
     }
   }
   return error;

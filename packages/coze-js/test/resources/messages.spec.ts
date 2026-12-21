@@ -25,12 +25,13 @@ describe('Messages', () => {
         content: 'Hello, world!',
         content_type: 'text',
         conversation_id: 'conv-1',
-        bot_id: 'bot-1',
         chat_id: 'chat-1',
         meta_data: {},
         created_at: 1234567890,
         updated_at: 1234567890,
         type: 'question',
+        section_id: 'sec-1',
+        reasoning_content: '',
       };
 
       const mockResponse = { data: mockMessage };
@@ -63,12 +64,13 @@ describe('Messages', () => {
         content: 'Updated message',
         content_type: 'text',
         conversation_id: 'conv-1',
-        bot_id: 'bot-1',
         chat_id: 'chat-1',
         meta_data: {},
         created_at: 1234567890,
         updated_at: 1234567890,
         type: 'question',
+        section_id: 'sec-1',
+        reasoning_content: '',
       };
 
       const mockResponse = { message: mockMessage };
@@ -98,12 +100,13 @@ describe('Messages', () => {
         content: 'Hello, world!',
         content_type: 'text',
         conversation_id: 'conv-1',
-        bot_id: 'bot-1',
         chat_id: 'chat-1',
         meta_data: {},
         created_at: 1234567890,
         updated_at: 1234567890,
         type: 'question',
+        section_id: 'sec-1',
+        reasoning_content: '',
       };
 
       const mockResponse = { data: mockMessage };
@@ -131,12 +134,13 @@ describe('Messages', () => {
             content: 'Hello',
             content_type: 'text',
             conversation_id: 'conv-1',
-            bot_id: 'bot-1',
             chat_id: 'chat-1',
             meta_data: {},
             created_at: 1234567890,
             updated_at: 1234567890,
             type: 'question',
+            section_id: 'sec-1',
+            reasoning_content: '',
           },
           {
             id: 'msg-2',
@@ -144,12 +148,13 @@ describe('Messages', () => {
             content: 'Hi there!',
             content_type: 'text',
             conversation_id: 'conv-1',
-            bot_id: 'bot-1',
             chat_id: 'chat-1',
             meta_data: {},
             created_at: 1234567891,
             updated_at: 1234567891,
             type: 'answer',
+            section_id: 'sec-1',
+            reasoning_content: '',
           },
         ],
         first_id: 'msg-1',
@@ -184,12 +189,13 @@ describe('Messages', () => {
         content: 'Deleted message',
         content_type: 'text',
         conversation_id: 'conv-1',
-        bot_id: 'bot-1',
         chat_id: 'chat-1',
         meta_data: {},
         created_at: 1234567890,
         updated_at: 1234567890,
         type: 'question',
+        section_id: 'sec-1',
+        reasoning_content: '',
       };
 
       const mockResponse = { data: [mockDeletedMessage] };

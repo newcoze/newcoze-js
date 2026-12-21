@@ -17,38 +17,26 @@ pnpm install @coze/uniapp-api @coze/api axios reconnecting-websocket
 ### 2. 基本用法
 
 ```javascript
-import { COZE_COM_BASE_URL, RoleType, ChatStatus } from '@coze/api';
+import { COZE_COM_BASE_URL, WorkflowEventType } from '@coze/api';
 import { CozeAPI } from '@coze/uniapp-api';
 
-// 使用个人访问令牌初始化客户端
+// 使用空间绑定的 API Key 初始化客户端
 const client = new CozeAPI({
-  token: 'your_pat_token', // 从 https://www.coze.com/open/oauth/pats 获取你的PAT
+  token: 'your_api_key',
   baseURL: COZE_COM_BASE_URL,
 });
 
-// 简单聊天示例
-async function quickChat() {
-  try {
-    const v = await client.chat.createAndPoll({
-      bot_id: 'your_bot_id',
-      additional_messages: [
-        {
-          role: RoleType.User,
-          content: '你好！',
-          content_type: 'text',
-        },
-      ],
-    });
+// 流式工作流示例
+async function runWorkflow() {
+  const stream = await client.workflows.runs.stream({
+    workflow_id: 'your_workflow_id',
+    parameters: { input: '你好！' },
+  });
 
-    if (v.chat.status === ChatStatus.COMPLETED) {
-      for (const item of v.messages) {
-        console.log('[%s]:[%s]:%s', item.role, item.type, item.content);
-      }
-      console.log('usage', v.chat.usage);
+  for await (const event of stream) {
+    if (event.event === WorkflowEventType.MESSAGE) {
+      console.log(event.data);
     }
-  } catch (error) {
-    console.error('聊天错误:', error);
-    throw error;
   }
 }
 ```
@@ -60,15 +48,15 @@ async function quickChat() {
 
 ## 高级用法
 
-### 流式聊天
+### 流式工作流对话
 
 ```javascript
-import { ChatEventType } from '@coze/api';
+import { ChatEventType, RoleType } from '@coze/api';
 import { CozeAPI } from '@coze/uniapp-api';
 
-async function streamChat() {
-  const stream = await client.chat.stream({
-    bot_id: 'your_bot_id',
+async function streamWorkflowChat() {
+  const stream = await client.workflows.chat.stream({
+    workflow_id: 'your_workflow_id',
     additional_messages: [
       {
         role: RoleType.User,
@@ -93,38 +81,41 @@ import { COZE_COM_BASE_URL } from '@coze/api';
 import { CozeAPI } from '@coze/uniapp-api';
 
 const client = new CozeAPI({
-  token: 'your_pat_token', // https://www.coze.com/open/oauth/pats
+  token: 'your_api_key',
   baseURL: COZE_COM_BASE_URL,
   onBeforeAPICall: () => {
-    return { token: 'your_new_pat_token' };
+    return { token: 'your_new_api_key' };
   },
 });
 ```
 
-### 中止流式聊天
+### 中止流式工作流对话
 
 ```javascript
-import { ChatEventType } from '@coze/api';
+import { ChatEventType, RoleType } from '@coze/api';
 import { CozeAPI, AbortController } from '@coze/uniapp-api';
 
-async function streamChat() {
+async function streamWorkflowChat() {
   const controller = new AbortController();
   setTimeout(() => {
     controller.abort();
   }, 10);
 
-  const stream = await client.chat.stream({
-    bot_id: 'your_bot_id',
-    additional_messages: [
-      {
-        role: RoleType.User,
-        content: '你好！',
-        content_type: 'text',
-      },
-    ],
-  }, {
-    signal: controller.signal,
-  });
+  const stream = await client.workflows.chat.stream(
+    {
+      workflow_id: 'your_workflow_id',
+      additional_messages: [
+        {
+          role: RoleType.User,
+          content: '你好！',
+          content_type: 'text',
+        },
+      ],
+    },
+    {
+      signal: controller.signal,
+    },
+  );
 
   for await (const part of stream) {
     if (part.event === ChatEventType.CONVERSATION_MESSAGE_DELTA) {
@@ -136,85 +127,7 @@ async function streamChat() {
 
 ## 3. WebSocket 客户端
 
-### 3.1 WsChatClient
-
-`WsChatClient` 提供了实时语音聊天功能，支持双向语音交互。
-
-```typescript
-import type {
-  ConversationMessageCompletedEvent,
-  ConversationMessageDeltaEvent,
-} from '@coze/api';
-import { WsChatClient, WsChatEventNames } from '@coze/uniapp-api/ws-tools';
-
-// 创建实例
-const chatClient = new WsChatClient({
-  token: 'your_api_key',
-  botId: 'your_bot_id',
-  // 可选：默认是否静音
-  audioMutedDefault: false,
-  // 可选：是否静音播放
-  playbackMutedDefault: false,
-  // 可选：语音 ID
-  voiceId: 'voice_id',
-});
-
-// 监听事件
-chatClient.on(WsChatEventNames.CONNECTED, event => {
-  console.log('连接成功', event);
-});
-
-chatClient.on(WsChatEventNames.CONVERSATION_MESSAGE_DELTA, (_, data) => {
-  const event = data as ConversationMessageDeltaEvent;
-  console.log('收到delta消息', event.data.content);
-});
-
-chatClient.on(WsChatEventNames.CONVERSATION_MESSAGE_COMPLETED, (_, data) => {
-  const event = data as ConversationMessageCompletedEvent;
-  console.log('收到完成消息', event.data.content);
-});
-
-chatClient.on(WsChatEventNames.DISCONNECTED, () => {
-  console.log('连接断开');
-});
-
-// 连接服务器
-await chatClient.connect();
-
-// 发送文本消息
-chatClient.sendTextMessage('你好，Coze');
-
-// 开启/关闭麦克风（仅适用于服务端判停模式）
-await chatClient.setAudioEnable(true); // 开启麦克风
-await chatClient.setAudioEnable(false); // 关闭麦克风
-
-// 中断对话
-chatClient.interrupt();
-
-// 设置播放音量
-chatClient.setPlaybackVolume(0.5);
-
-// 获取播放音量
-chatClient.getPlaybackVolume();
-
-// 断开连接
-await chatClient.disconnect();
-
-```
-
-#### 客户端判停模式
-
-在客户端判停模式下，需要手动控制录音的开始和结束：
-
-```typescript
-// 开始录音
-chatClient.startRecord();
-
-// 结束录音
-chatClient.stopRecord();
-```
-
-### 3.2 WsSpeechClient
+### 3.1 WsSpeechClient
 
 `WsSpeechClient` 提供文本转语音功能，支持实时流式播放。
 
@@ -264,10 +177,9 @@ await speechClient.interrupt();
 
 // 断开连接
 await speechClient.disconnect();
-
 ```
 
-### 3.3 WsTranscriptionClient
+### 3.2 WsTranscriptionClient
 
 `WsTranscriptionClient` 提供语音转文本功能，支持实时转写。
 
@@ -325,7 +237,6 @@ transcriptionClient.stop();
 
 // 清理资源并关闭连接
 transcriptionClient.destroy();
-
 ```
 
 ## 尝试示例

@@ -1,5 +1,3 @@
-import { RoleType } from '@coze/api';
-
 import { CozeAPI } from '../src/api';
 
 describe('CozeAPI - mini', () => {
@@ -107,54 +105,6 @@ describe('CozeAPI - mini', () => {
   });
 
   describe('#API', () => {
-    it('should work with chat', async () => {
-      const cozeApi = new CozeAPI({
-        token: '',
-        onBeforeAPICall: () => ({}),
-      });
-      expect(cozeApi.token).toEqual('');
-      const chunks = cozeApi.chat.stream({
-        bot_id: 'xx',
-        additional_messages: [
-          {
-            role: RoleType.User,
-            content: 'Hello, world!',
-            content_type: 'text',
-          },
-          {
-            role: RoleType.Assistant,
-            content: [
-              {
-                type: 'text',
-                text: 'Hello, world!',
-              },
-            ],
-            content_type: 'object_string',
-          },
-        ],
-        shortcut_command: {
-          command_id: 'command_id',
-          parameters: {
-            key1: {
-              type: 'text',
-              text: 'value1',
-            },
-            key2: {
-              type: 'file',
-              file_id: 'file_id',
-            },
-          },
-        },
-      });
-      vi.runAllTimersAsync();
-
-      const caches = [];
-      for await (const chunk of chunks) {
-        caches.push(chunk);
-      }
-      expect(caches.length).toEqual(4);
-    });
-
     it('should work with workflow chat', async () => {
       const cozeApi = new CozeAPI({
         token: '',
@@ -162,7 +112,6 @@ describe('CozeAPI - mini', () => {
       });
       expect(cozeApi.token).toEqual('');
       const chunks = cozeApi.workflows.chat.stream({
-        bot_id: 'xx',
         workflow_id: 'xx',
         additional_messages: [],
         parameters: {},

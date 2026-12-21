@@ -6,16 +6,6 @@
     </view>
 
     <view class="card-grid">
-      <view class="card" @click="navigateTo('/pages/chat/index')">
-        <view class="card-content">
-          <text class="card-title">实时语音聊天</text>
-          <text class="card-description"
-            >基于 WebSocket 的实时语音对话功能</text
-          >
-        </view>
-        <text class="card-icon">🎤</text>
-      </view>
-
       <view class="card" @click="navigateTo('/pages/transcription/index')">
         <view class="card-content">
           <text class="card-title">实时语音转写</text>

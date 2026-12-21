@@ -11,7 +11,6 @@ import {
   AIDenoiserProcessorLevel,
   AIDenoiserProcessorMode,
   PcmRecorder,
-  type WsChatClient,
   WsToolsUtils,
   type WsTranscriptionClient,
 } from '@coze/api/ws-tools';
@@ -36,7 +35,6 @@ export const AudioConfig = forwardRef<
   {
     clientRef:
       | MutableRefObject<PcmRecorder | undefined>
-      | MutableRefObject<WsChatClient | undefined>
       | MutableRefObject<WsTranscriptionClient | undefined>;
   }
 >(({ clientRef }, ref) => {

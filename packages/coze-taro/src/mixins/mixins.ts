@@ -6,13 +6,11 @@ import {
   WorkflowEventType,
   WorkflowEvent,
   ChatEventType,
-  type StreamChatReq,
   type StreamChatData,
   type CreateFileReq,
   type ChatWorkflowReq,
   type FileObject,
   type EnterMessage,
-  type ObjectStringItem,
 } from '@coze/api';
 
 import { type Deferred } from '../helpers/async';
@@ -30,8 +28,6 @@ export interface ChatMessage {
   data: string;
 }
 
-const uuid = () => (Math.random() * new Date().getTime()).toString();
-
 export const handleAdditionalMessages = (
   additional_messages?: EnterMessage[],
 ) =>
@@ -40,19 +36,6 @@ export const handleAdditionalMessages = (
     content:
       typeof i.content === 'object' ? JSON.stringify(i.content) : i.content,
   }));
-
-export const handleParameters = (
-  parameters?: Record<string, ObjectStringItem | string>,
-) => {
-  if (parameters) {
-    for (const [key, value] of Object.entries(parameters)) {
-      if (typeof value === 'object') {
-        parameters[key] = JSON.stringify(value);
-      }
-    }
-  }
-  return parameters;
-};
 
 // workflows.runs.stream
 export function getWorkflowStreamMixin(api: CozeAPI) {
@@ -116,69 +99,6 @@ export function getWorkflowStreamMixin(api: CozeAPI) {
         message = result.messages.shift();
       }
     }
-  };
-}
-
-// chat.stream
-export function getChatStreamMixin(api: CozeAPI) {
-  return async function* stream(
-    params: StreamChatReq,
-    options?: RequestOptions,
-  ): AsyncIterable<StreamChatData> {
-    await refreshToken(api, params, options);
-
-    const result: {
-      messages: Array<ChatMessage>;
-      done: boolean;
-      deferred: Deferred | null;
-      error: Error | null;
-    } = {
-      messages: [],
-      done: false,
-      deferred: null,
-      error: null,
-    };
-
-    if (!params.user_id) {
-      params.user_id = uuid();
-    }
-
-    const { conversation_id, ...rest } = params;
-    sendRequest(
-      {
-        url: `${api.options.baseURL ?? ''}/v3/chat${
-          conversation_id ? `?conversation_id=${conversation_id}` : ''
-        }`,
-        method: 'POST',
-        data: {
-          stream: true,
-          ...rest,
-          additional_messages: handleAdditionalMessages(
-            params.additional_messages,
-          ),
-          shortcut_command: params.shortcut_command
-            ? {
-                ...params.shortcut_command,
-                parameters: handleParameters(
-                  params.shortcut_command.parameters,
-                ),
-              }
-            : undefined,
-        },
-        headers: Object.assign(
-          {
-            Authorization: `Bearer ${api.options.token}`,
-          },
-          api.options.headers,
-          options?.headers,
-        ),
-        signal: options?.signal,
-        timeout: options?.timeout ?? api.axiosOptions?.timeout,
-      },
-      result,
-    );
-
-    yield* handleStreamMessages(result);
   };
 }
 

@@ -20,19 +20,19 @@ cd src/config/config.ts
 ```
 
 2. Update the following values in `config.ts`:
-- `COZE_BOT_ID`: Your bot ID
+- `COZE_WORKFLOW_ID`: Your workflow ID
 - `COZE_BASE_URL`: API base URL
-- `auth.pat.COZE_API_KEY`: Your Coze API key
+- `auth.pat.COZE_API_KEY`: Your Space-bound Coze API key
 
 ### 3. Run the Example
 Choose one of the following commands based on your Base URL:
 
 ```bash
 # For China region (api.coze.cn)
-COZE_ENV=zh npx tsx ./src/chat.ts            # macOS/Linux
-set "COZE_ENV=zh" && npx tsx ./src/chat.ts   # Windows CMD
-$env:COZE_ENV="zh"; npx tsx ./src/chat.ts    # Windows PowerShell
+COZE_ENV=zh npx tsx ./src/workflow.ts            # macOS/Linux
+set "COZE_ENV=zh" && npx tsx ./src/workflow.ts   # Windows CMD
+$env:COZE_ENV="zh"; npx tsx ./src/workflow.ts    # Windows PowerShell
 
 # For Global region (api.coze.com)
-npx tsx ./src/chat.ts
+npx tsx ./src/workflow.ts
 ```

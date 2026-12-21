@@ -4,38 +4,17 @@
       <text class="title">Coze.js API 示例</text>
       <button class="back-button" @click="goBack">返回首页</button>
     </view>
-    
-    <view class="api-options">
-      <view>
-        <switch :checked="streaming" @change="handleStreamingChange" />
-        <text>{{ streaming ? 'streaming' : 'polling' }}</text>
-      </view>
-      <view>
-        <switch :checked="isWorkflow" @change="handleWorkflowChange" />
-        <text>{{ isWorkflow ? 'workflow' : 'chat' }}</text>
-      </view>
-    </view>
-    
-    <template v-if="streaming">
-      <button @click="isWorkflow ? handleWorkflow() : handleStreamingChat()">
-        {{ isWorkflow ? 'workflow' : 'streaming chat' }}
-      </button>
-      <button
-        :disabled="!isResponsing"
-        style="color: black; margin-top: 10px"
-        @click="handleAbort"
-      >
-        abort
-      </button>
-      <text>{{
-        isWorkflow ? workflowStreamingMessage : chatStreamingMessage
-      }}</text>
-    </template>
-    <template v-else>
-      <button @click="handlePollingChat">polling chat</button>
-      <text>{{ pollingMessage }}</text>
-    </template>
-  
+
+    <button @click="handleWorkflow">workflow</button>
+    <button
+      :disabled="!workflowIsResponsing"
+      style="color: black; margin-top: 10px"
+      @click="handleWorkflowAbort"
+    >
+      abort
+    </button>
+    <text>{{ workflowStreamingMessage }}</text>
+
     <view class="upload-section">
       <button @click="chooseImage">Image Upload</button>
       <text v-if="fileId">File ID: {{ fileId }}</text>
@@ -50,25 +29,11 @@
 </template>
 
 <script>
-import { ref } from 'vue';
-import { useChat } from '../../composables/use-chat';
 import { useWorkflow } from '../../composables/use-workflow';
 import { useFileUpload } from '../../composables/use-file-upload';
 
 export default {
   setup() {
-    const streaming = ref(true);
-    const isWorkflow = ref(false);
-
-    const {
-      streamingMessage: chatStreamingMessage,
-      pollingMessage,
-      isResponsing: chatIsResponsing,
-      handleStreamingChat,
-      handlePollingChat,
-      handleAbort: handleChatAbort,
-    } = useChat();
-
     const {
       streamingMessage: workflowStreamingMessage,
       isResponsing: workflowIsResponsing,
@@ -78,47 +43,23 @@ export default {
 
     const { fileId, imagePath, isUploading, chooseImage } = useFileUpload();
 
-    const handleStreamingChange = e => {
-      streaming.value = e.detail.value;
-    };
-
-    const handleWorkflowChange = e => {
-      isWorkflow.value = e.detail.value;
-    };
-
-    const handleAbort = () => {
-      if (isWorkflow.value) {
-        handleWorkflowAbort();
-      } else {
-        handleChatAbort();
-      }
-    };
-    
     // 返回首页
     const goBack = () => {
       uni.navigateTo({
-        url: '/pages/home/index'
+        url: '/pages/home/index',
       });
     };
 
     return {
-      streaming,
-      isWorkflow,
-      chatStreamingMessage,
       workflowStreamingMessage,
-      pollingMessage,
-      isResponsing: isWorkflow.value ? workflowIsResponsing : chatIsResponsing,
-      handleStreamingChange,
-      handleWorkflowChange,
-      handleStreamingChat,
-      handlePollingChat,
+      workflowIsResponsing,
       handleWorkflow,
-      handleAbort,
+      handleWorkflowAbort,
       fileId,
       imagePath,
       isUploading,
       chooseImage,
-      goBack
+      goBack,
     };
   },
 };
@@ -144,13 +85,6 @@ export default {
 .back-button {
   padding: 5px 10px;
   font-size: 14px;
-}
-
-.api-options {
-  margin-bottom: 20px;
-  padding: 15px;
-  background-color: #f5f5f5;
-  border-radius: 8px;
 }
 
 .upload-section {

@@ -1,53 +1,24 @@
 import {
   ChatEventType,
-  ChatStatus,
   type CozeAPI,
   type CreateChatData,
   RoleType,
   type StreamChatData,
 } from '@coze/api';
 
-export async function nonStreamingChat({
+export async function streamingWorkflowChat({
   client,
-  botId,
-  query,
-}: {
-  client: CozeAPI;
-  botId: string;
-  query: string;
-}) {
-  const v = await client.chat.createAndPoll({
-    bot_id: botId,
-    additional_messages: [
-      {
-        role: RoleType.User,
-        content: query,
-        content_type: 'text',
-      },
-    ],
-  });
-  if (v.chat.status === ChatStatus.COMPLETED) {
-    for (const item of v.messages || []) {
-      console.log('[%s]:[%s]:%s', item.role, item.type, item.content);
-    }
-    console.log('usage', v.chat.usage);
-  }
-}
-
-export async function streamingChat({
-  client,
-  botId,
+  workflowId,
   query,
   callback,
 }: {
   client: CozeAPI;
-  botId: string;
+  workflowId: string;
   query: string;
   callback?: (v: CreateChatData) => void;
 }) {
-  const v = await client.chat.stream({
-    bot_id: botId,
-    auto_save_history: false,
+  const v = await client.workflows.chat.stream({
+    workflow_id: workflowId,
     additional_messages: [
       {
         role: RoleType.User,
@@ -79,7 +50,7 @@ export async function streamingChat({
     }
   }
 
-  console.log('=== End of Streaming Chat ===');
+  console.log('=== End of Streaming Workflow Chat ===');
 }
 
 export async function handleStream(result: AsyncIterable<StreamChatData>) {

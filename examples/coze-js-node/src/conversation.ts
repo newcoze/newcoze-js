@@ -1,13 +1,9 @@
-import assert from 'assert';
-
 import { RoleType } from '@coze/api';
 
-import { botId, client } from './client';
+import { client } from './client';
 
-// eslint-disable-next-line @typescript-eslint/naming-convention
-async function createConversation(bot_id?: string) {
+async function createConversation() {
   const conversation = await client.conversations.create({
-    bot_id,
     messages: [
       {
         role: RoleType.Assistant,
@@ -91,13 +87,11 @@ async function main() {
   console.log('client.conversations.messages.list', messages);
 }
 
-async function withBotId() {
-  assert(botId, 'botId is required');
-  const conversation = await createConversation(botId);
+async function listAndClear() {
+  const conversation = await createConversation();
   console.log('client.conversations.create', conversation);
 
   const list = await client.conversations.list({
-    bot_id: botId,
     page_num: 1,
     page_size: 50,
   });
@@ -108,4 +102,4 @@ async function withBotId() {
 }
 
 main().catch(console.error);
-withBotId().catch(console.error);
+listAndClear().catch(console.error);

@@ -47,12 +47,6 @@ const formConfigs: FormConfig[] = [
     message: 'Please input PAT!',
   },
   {
-    name: 'bot_id',
-    label: '智能体ID',
-    required: true,
-    message: 'Please input Bot ID!',
-  },
-  {
     name: 'voice_id',
     label: '音色ID',
     required: false,
@@ -115,7 +109,6 @@ const Settings = ({
     const config = getConfig(localStorageKey);
     const baseUrl = config.getBaseUrl();
     const pat = config.getPat();
-    const botId = config.getBotId();
     const baseWsUrl = config.getBaseWsUrl();
     const voiceId = config.getVoiceId();
     const workflowId = config.getWorkflowId();
@@ -123,7 +116,6 @@ const Settings = ({
       base_url: baseUrl,
       base_ws_url: baseWsUrl,
       pat,
-      bot_id: botId,
       voice_id: voiceId,
       workflow_id: workflowId,
     });

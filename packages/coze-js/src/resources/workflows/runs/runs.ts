@@ -8,12 +8,9 @@ export class Runs extends APIResource {
    * @docs en: https://www.coze.com/docs/developer_guides/workflow_run?_lang=en
    * @docs zh: https://www.coze.cn/docs/developer_guides/workflow_run?_lang=zh
    * @param params.workflow_id - Required The ID of the workflow to run. | 必选 要运行的工作流 ID。
-   * @param params.bot_id - Optional The ID of the bot associated with the workflow. | 可选 与工作流关联的机器人 ID。
    * @param params.parameters - Optional Parameters for the workflow execution. | 可选 工作流执行的参数。
    * @param params.ext - Optional Additional information for the workflow execution. | 可选 工作流执行的附加信息。
-   * @param params.execute_mode - Optional The mode in which to execute the workflow. | 可选 工作流执行的模式。
-   * @param params.connector_id - Optional The ID of the connector to use for the workflow. | 可选 用于工作流的连接器 ID。
-   * @param params.app_id - Optional The ID of the app.  | 可选 要进行会话聊天的 App ID
+   * @param params.is_async - Optional Whether to execute asynchronously. | 可选 是否异步执行。
    * @returns RunWorkflowData | 工作流运行数据
    */
   async create(params: RunWorkflowReq, options?: RequestOptions) {
@@ -31,12 +28,8 @@ export class Runs extends APIResource {
    * @docs en: https://www.coze.com/docs/developer_guides/workflow_stream_run?_lang=en
    * @docs zh: https://www.coze.cn/docs/developer_guides/workflow_stream_run?_lang=zh
    * @param params.workflow_id - Required The ID of the workflow to run. | 必选 要运行的工作流 ID。
-   * @param params.bot_id - Optional The ID of the bot associated with the workflow. | 可选 与工作流关联的机器人 ID。
    * @param params.parameters - Optional Parameters for the workflow execution. | 可选 工作流执行的参数。
    * @param params.ext - Optional Additional information for the workflow execution. | 可选 工作流执行的附加信息。
-   * @param params.execute_mode - Optional The mode in which to execute the workflow. | 可选 工作流执行的模式。
-   * @param params.connector_id - Optional The ID of the connector to use for the workflow. | 可选 用于工作流的连接器 ID。
-   * @param params.app_id - Optional The ID of the app.  | 可选 要进行会话聊天的 App ID
    * @returns Stream<WorkflowEvent, { id: string; event: string; data: string }> | 工作流事件流
    */
   async *stream(
@@ -127,10 +120,8 @@ export class Runs extends APIResource {
 
 export interface RunWorkflowReq {
   workflow_id: string;
-  bot_id?: string;
   parameters?: Record<string, unknown>;
   ext?: Record<string, string>;
-  app_id?: string;
   is_async?: boolean;
 }
 
@@ -225,7 +216,6 @@ export interface WorkflowEventError {
 export interface WorkflowExecuteHistory {
   execute_id: string;
   execute_status: 'Success' | 'Running' | 'Fail';
-  bot_id: string;
   connector_id: string;
   connector_uid: string;
   run_mode: 0 | 1 | 2;

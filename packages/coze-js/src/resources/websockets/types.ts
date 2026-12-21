@@ -11,39 +11,11 @@ type BaseEventWithDetail = BaseEvent & {
   detail: EventDetail;
 };
 
-interface ChatData {
-  /** Chat ID */
-  id: string;
-  /** Conversation ID */
-  conversation_id: string;
-  /** Bot ID for the chat */
-  bot_id: string;
-  /** Chat creation time (Unix timestamp in seconds) */
-  created_at?: number;
-  /** Error information if chat fails */
-  last_error?: {
-    code: number;
-    msg: string;
-  };
-  /** Additional metadata */
-  meta_data?: Record<string, string>;
-  /** Chat status */
-  status?: string;
-  /** Usage statistics */
-  usage?: {
-    token_count?: number;
-    output_count?: number;
-    input_count?: number;
-  };
-}
-
 interface MessageData {
   /** Message ID */
   id: string;
   /** Conversation ID */
   conversation_id: string;
-  /** Bot ID */
-  bot_id: string;
   /** Chat ID */
   chat_id: string;
   /** Additional metadata */
@@ -119,56 +91,6 @@ export enum WebsocketsEventType {
   /** Received `transcriptions.updated` event */
   TRANSCRIPTIONS_UPDATED = 'transcriptions.updated', // TODO add
 
-  // v1/chat
-  /** Send chat config to server */
-  CHAT_UPDATE = 'chat.update',
-  /** Send tool outputs to server */
-  CONVERSATION_CHAT_SUBMIT_TOOL_OUTPUTS = 'conversation.chat.submit_tool_outputs',
-  /** After chat created */
-  CHAT_CREATED = 'chat.created',
-  /** After chat updated */
-  CHAT_UPDATED = 'chat.updated',
-  /** Audio AST completed, chat started */
-  CONVERSATION_CHAT_CREATED = 'conversation.chat.created',
-  /** Message created */
-  CONVERSATION_MESSAGE_CREATE = 'conversation.message.create', // TODO add
-  /** Clear conversation */
-  CONVERSATION_CLEAR = 'conversation.clear', // TODO add
-  /** Chat in progress */
-  CONVERSATION_CHAT_IN_PROGRESS = 'conversation.chat.in_progress',
-  /** Get agent text message update */
-  CONVERSATION_MESSAGE_DELTA = 'conversation.message.delta',
-  /** Need plugin submit */
-  CONVERSATION_CHAT_REQUIRES_ACTION = 'conversation.chat.requires_action',
-  /** Message completed */
-  CONVERSATION_MESSAGE_COMPLETED = 'conversation.message.completed',
-  /** Get agent audio message update */
-  CONVERSATION_AUDIO_DELTA = 'conversation.audio.delta',
-  /** Audio message completed */
-  CONVERSATION_AUDIO_COMPLETED = 'conversation.audio.completed',
-  /** All message received, can close connection */
-  CONVERSATION_CHAT_COMPLETED = 'conversation.chat.completed',
-  /** Chat failed */
-  CONVERSATION_CHAT_FAILED = 'conversation.chat.failed', // TODO add
-  /** Received `conversation.cleared` event */
-  CONVERSATION_CLEARED = 'conversation.cleared', // TODO add
-  /** Speech started */
-  INPUT_AUDIO_BUFFER_SPEECH_STARTED = 'input_audio_buffer.speech_started',
-  /** Speech stopped */
-  INPUT_AUDIO_BUFFER_SPEECH_STOPPED = 'input_audio_buffer.speech_stopped',
-  /** Chat interrupted by client */
-  CONVERSATION_CHAT_CANCEL = 'conversation.chat.cancel',
-  /** Chat canceled */
-  CONVERSATION_CHAT_CANCELED = 'conversation.chat.canceled',
-  /** Audio transcript update */
-  CONVERSATION_AUDIO_TRANSCRIPT_UPDATE = 'conversation.audio_transcript.update',
-  /** Audio transcript completed */
-  CONVERSATION_AUDIO_TRANSCRIPT_COMPLETED = 'conversation.audio_transcript.completed',
-  /** Audio sentence start */
-  CONVERSATION_AUDIO_SENTENCE_START = 'conversation.audio.sentence_start',
-  /** Audio dump */
-  DUMP_AUDIO = 'dump.audio',
-
   // v1/audio/simult_interpretation
   SIMULT_INTERPRETATION_UPDATE = 'simult_interpretation.update',
   SIMULT_INTERPRETATION_CREATED = 'simult_interpretation.created',
@@ -207,95 +129,6 @@ export interface AudioConfig {
 }
 
 export type AudioCodec = 'pcm' | 'opus' | 'g711a' | 'g711u';
-
-interface ChatConfig {
-  /** Additional information, typically used for business-related fields */
-  meta_data?: Record<string, string>;
-  /** Variables defined in the agent */
-  custom_variables?: Record<string, string>;
-  /** Additional parameters for special scenarios */
-  extra_params?: {
-    latitude?: string;
-    longitude?: string;
-  };
-  /** User identifier */
-  user_id?: string;
-  /** Conversation identifier */
-  conversation_id?: string;
-  /** Whether to save conversation history */
-  auto_save_history?: boolean;
-  /** Set the value of custom input parameters for the chat flow */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  parameters?: Record<string, any>;
-}
-
-export interface ChatUpdateEvent extends BaseEvent {
-  event_type: WebsocketsEventType.CHAT_UPDATE;
-  data?: {
-    chat_config?: ChatConfig;
-    input_audio?: AudioConfig;
-    output_audio?: OutputAudio;
-    turn_detection?: TurnDetection;
-    /** Need to subscribe to the event type list of the downstream event. If not set or set to an empty array, all downstream events are subscribed. */
-    event_subscriptions?: string[];
-    /** Whether to play the prologue, default is false. */
-    need_play_prologue?: boolean;
-    /** Voice print configuration */
-    voice_print_config?: VoicePrintConfig;
-  };
-}
-
-export interface ChatUpdatedEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CHAT_UPDATED;
-  data: {
-    chat_config: Required<ChatConfig>;
-    input_audio: Required<AudioConfig>;
-    output_audio: Required<OutputAudio>;
-  };
-}
-
-export interface ConversationChatInProgressEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CONVERSATION_CHAT_IN_PROGRESS;
-  data: ChatData;
-}
-
-export interface ConversationChatCompletedEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CONVERSATION_CHAT_COMPLETED;
-  data: ChatData & {
-    completed_at?: number;
-  };
-}
-
-export interface ConversationChatFailedEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CONVERSATION_CHAT_FAILED;
-  data: ChatData & {
-    failed_at?: number;
-  };
-}
-
-export interface ConversationMessageCreateEvent extends BaseEvent {
-  event_type: WebsocketsEventType.CONVERSATION_MESSAGE_CREATE;
-  data: {
-    role: 'user' | 'assistant';
-    content_type: 'text' | 'object_string';
-    content: string;
-  };
-}
-
-export interface ConversationAudioDeltaEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CONVERSATION_AUDIO_DELTA;
-  data: Omit<MessageData, 'content_type'> & {
-    content_type: 'audio';
-  };
-}
-
-export interface ConversationAudioCompletedEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CONVERSATION_AUDIO_COMPLETED;
-  data: Omit<MessageData, 'content_type' | 'content'> & {
-    content_type: 'audio';
-    content: string;
-  };
-}
 
 // Audio related base types
 interface AudioBuffer {
@@ -408,95 +241,12 @@ export interface ClosedEvent extends BaseEvent {
   event_type: WebsocketsEventType.CLOSED;
 }
 
-export interface ConversationClearEvent extends BaseEvent {
-  event_type: WebsocketsEventType.CONVERSATION_CLEAR;
-}
-
-export interface ConversationClearedEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CONVERSATION_CLEARED;
-}
-
-export interface InputAudioBufferSpeechStartedEvent extends BaseEvent {
-  event_type: WebsocketsEventType.INPUT_AUDIO_BUFFER_SPEECH_STARTED;
-}
-
-export interface InputAudioBufferSpeechStoppedEvent extends BaseEvent {
-  event_type: WebsocketsEventType.INPUT_AUDIO_BUFFER_SPEECH_STOPPED;
-}
-
-export interface ConversationChatCancelEvent extends BaseEvent {
-  event_type: WebsocketsEventType.CONVERSATION_CHAT_CANCEL;
-}
-
-export interface ConversationChatCanceledEvent extends BaseEvent {
-  event_type: WebsocketsEventType.CONVERSATION_CHAT_CANCELED;
-}
-
-export interface ConversationAudioTranscriptUpdateEvent extends BaseEvent {
-  event_type: WebsocketsEventType.CONVERSATION_AUDIO_TRANSCRIPT_UPDATE;
-  data: {
-    content: string;
-  };
-}
-
-export interface ConversationAudioTranscriptCompletedEvent extends BaseEvent {
-  event_type: WebsocketsEventType.CONVERSATION_AUDIO_TRANSCRIPT_COMPLETED;
-  data: {
-    content: string;
-  };
-}
-
-export interface ConversationAudioSentenceStartEvent
-  extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CONVERSATION_AUDIO_SENTENCE_START;
-  data: {
-    text: string;
-  };
-}
-
-export interface ChatCreatedEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CHAT_CREATED;
-}
-
-export interface ConversationChatCreatedEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CONVERSATION_CHAT_CREATED;
-  data: ChatData;
-}
-
-export interface ConversationChatSubmitToolOutputsEvent extends BaseEvent {
-  event_type: WebsocketsEventType.CONVERSATION_CHAT_SUBMIT_TOOL_OUTPUTS;
-  data: {
-    chat_id: string;
-    tool_outputs: {
-      tool_call_id: string;
-      output: string;
-    }[];
-  };
-}
-
-export interface ConversationMessageCompletedEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CONVERSATION_MESSAGE_COMPLETED;
-  data: MessageData;
-}
-
-export interface ConversationMessageDeltaEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.CONVERSATION_MESSAGE_DELTA;
-  data: MessageData;
-}
-
 export interface InputAudioBufferClearEvent extends BaseEvent {
   event_type: WebsocketsEventType.INPUT_AUDIO_BUFFER_CLEAR;
 }
 
 export interface InputAudioBufferCompleteEvents extends BaseEvent {
   event_type: WebsocketsEventType.INPUT_AUDIO_BUFFER_COMPLETE;
-}
-
-export interface AudioDumpEvent extends BaseEventWithDetail {
-  event_type: WebsocketsEventType.DUMP_AUDIO;
-  data: {
-    url: string;
-  };
 }
 
 interface OutputAudio {
@@ -526,24 +276,6 @@ interface OutputAudio {
     emotion_scale?: number;
   };
 }
-
-export interface TurnDetection {
-  /** 判停类型, client_interrupt/server_vad, 默认为 client_interrupt */
-  type?: TurnDetectionType;
-  /** server_vad模式下，VAD检测到语音之前要包含的音频量，单位ms，默认600ms */
-  prefix_padding_ms?: number;
-  /** server_vad模式下，检测语音停止的静音持续时间，单位ms，默认500ms */
-  silence_duration_ms?: number;
-}
-
-export interface VoicePrintConfig {
-  group_id: string;
-  score?: number;
-  reuse_voice_info?: boolean;
-}
-
-/** 判停类型, client_interrupt/server_vad, 默认为 client_interrupt */
-export type TurnDetectionType = 'client_interrupt' | 'server_vad';
 
 interface TranslateConfig {
   hot_words?: string[]; // 热词

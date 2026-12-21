@@ -1,6 +1,5 @@
 export default {
   zh: {
-    COZE_BOT_ID: '7395773137***',
     COZE_SPACE_ID: '7366123674***',
     COZE_BASE_URL: 'https://api.coze.cn',
     COZE_BASE_WS_URL: 'wss://ws.coze.cn',
@@ -36,7 +35,6 @@ export default {
   },
   en: {
     COZE_API_KEY: 'pat_yQj30194f***',
-    COZE_BOT_ID: '7372391044***',
     COZE_SPACE_ID: '7366123674***',
     COZE_BASE_URL: 'https://api.coze.com',
     COZE_BASE_WS_URL: 'wss://ws.coze.com',

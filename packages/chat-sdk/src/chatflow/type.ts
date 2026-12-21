@@ -24,24 +24,6 @@ export interface IWorkflow {
   header?: Record<string, string>;
 }
 
-export interface IProject {
-  id: string;
-  type: 'app' | 'bot';
-  mode: 'draft' | 'release' | 'websdk'; // 草稿模式 | 发布模式 | webSdk发布
-  caller?: 'UI_BUILDER' | 'CANVAS';
-  connectorId?: string;
-  conversationName?: string; // project的话，必须填写
-  name?: string;
-  defaultName?: string; // 优先级最低，兼容老数据
-  desc?: string;
-  iconUrl?: string;
-  defaultIconUrl?: string; // 优先级最低，兼容老数据
-  onBoarding?: {
-    prologue?: string;
-    suggestions?: string[];
-  };
-  suggestPromoteInfo?: SuggestPromoteInfo;
-}
 export interface IEventCallbacks {
   onImageClick?: (extra: { url: string }) => void;
   onGetChatFlowExecuteId?: (id: string) => void;
@@ -52,7 +34,20 @@ export interface IEventCallbacks {
 }
 export interface IChatFlowProps {
   workflow: IWorkflow;
-  project: IProject;
+  mode?: 'draft' | 'release' | 'websdk'; // 草稿模式 | 发布模式 | webSdk发布
+  caller?: 'UI_BUILDER' | 'CANVAS';
+  connectorId?: string;
+  conversationName?: string;
+  name?: string;
+  defaultName?: string; // 优先级最低，兼容老数据
+  desc?: string;
+  iconUrl?: string;
+  defaultIconUrl?: string; // 优先级最低，兼容老数据
+  onBoarding?: {
+    prologue?: string;
+    suggestions?: string[];
+  };
+  suggestPromoteInfo?: SuggestPromoteInfo;
   eventCallbacks?: IEventCallbacks;
   userInfo: UserInfo;
   areaUi: {

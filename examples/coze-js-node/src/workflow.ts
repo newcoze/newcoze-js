@@ -7,14 +7,12 @@ import {
   WorkflowEventType,
 } from '@coze/api';
 
-import { client, botId, workflowId } from './client';
+import { client, workflowId } from './client';
 async function streamWorkflow() {
-  assert(botId, 'botId is required');
   assert(workflowId, 'workflowId is required');
   const workflow = await client.workflows.runs.stream({
     workflow_id: workflowId,
     parameters: { input: 'JavaScript' },
-    // bot_id: botId,
   });
 
   handleStream(workflow);
@@ -38,23 +36,19 @@ async function handleStream(workflow: AsyncGenerator<WorkflowEvent, void>) {
 }
 
 async function nonStreamWorkflow() {
-  assert(botId, 'botId is required');
   assert(workflowId, 'workflowId is required');
   const workflow = await client.workflows.runs.create({
     workflow_id: workflowId,
     parameters: { norco: 'JavaScript' },
-    bot_id: botId,
   });
   console.log('workflow', workflow);
 }
 
 async function chatWorkflow() {
-  assert(botId, 'botId is required');
   assert(workflowId, 'workflowId is required');
   const workflow = await client.workflows.chat.stream({
     workflow_id: workflowId,
     parameters: {},
-    bot_id: botId,
     additional_messages: [
       {
         role: RoleType.User,
@@ -69,7 +63,6 @@ async function chatWorkflow() {
 }
 
 async function asyncWorkflow() {
-  assert(botId, 'botId is required');
   assert(workflowId, 'workflowId is required');
   const workflow = await client.workflows.runs.create({
     workflow_id: workflowId,

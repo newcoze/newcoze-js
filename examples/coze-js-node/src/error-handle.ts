@@ -5,16 +5,15 @@ import assert from 'assert';
 
 import { type APIError, CozeAPI } from '@coze/api';
 
-import { apiKey, baseURL, client, spaceId } from './client';
+import { apiKey, baseURL, client, workflowId } from './client';
 
 async function test_BadRequestError() {
   try {
-    const bot = await client.bots.create({
-      space_id: 'wrong space id',
-      name: 'test',
-      description: 'test',
+    const res = await client.workflows.runs.create({
+      workflow_id: 'wrong workflow id',
+      parameters: {},
     });
-    console.log('client.bots.create', bot);
+    console.log('client.workflows.runs.create', res);
   } catch (err) {
     assert(err instanceof CozeAPI.BadRequestError);
     console.log('test_BadRequestError', err.name);
@@ -27,7 +26,7 @@ async function test_AuthenticationError() {
       baseURL,
       token: 'pat_1234567890',
     });
-    await client.chat.retrieve('wrong chat id', 'wrong conversation id');
+    await client.conversations.retrieve('wrong conversation id');
   } catch (err) {
     assert(err instanceof CozeAPI.AuthenticationError);
     console.log('test_AuthenticationError', err.name);
@@ -35,12 +34,11 @@ async function test_AuthenticationError() {
 }
 
 async function test_PermissionDeniedError() {
-  assert(spaceId, 'spaceId is required');
+  assert(workflowId, 'workflowId is required');
   try {
-    const bot = await client.bots.create({
-      space_id: spaceId,
-      name: 'test',
-      description: 'test',
+    const res = await client.workflows.runs.create({
+      workflow_id: workflowId,
+      parameters: {},
     });
   } catch (err) {
     assert(err instanceof CozeAPI.PermissionDeniedError);
@@ -49,16 +47,15 @@ async function test_PermissionDeniedError() {
 }
 
 async function test_NotFoundError() {
-  assert(spaceId, 'spaceId is required');
+  assert(workflowId, 'workflowId is required');
   try {
     const client = new CozeAPI({
       baseURL: 'https://api.coze.cn/xxx',
       token: '',
     });
-    await client.bots.create({
-      space_id: spaceId,
-      name: 'test',
-      description: 'test',
+    await client.workflows.runs.create({
+      workflow_id: workflowId,
+      parameters: {},
     });
   } catch (err) {
     assert(err instanceof CozeAPI.NotFoundError);
@@ -66,15 +63,14 @@ async function test_NotFoundError() {
   }
 }
 
-async function test_Wrongchat() {
+async function test_WrongConversation() {
   try {
-    const chat = await client.chat.retrieve(
-      'wrong chat id',
+    const conversation = await client.conversations.retrieve(
       'wrong conversation id',
     );
   } catch (err) {
     assert(err instanceof CozeAPI.APIError);
-    console.log('test_Wrongchat', err.name);
+    console.log('test_WrongConversation', err.name);
   }
 }
 
@@ -83,7 +79,7 @@ async function test_onApiError() {
   let error: APIError | undefined;
   let error2: APIError | undefined;
   try {
-    await client.chat.retrieve('wrong chat id', 'wrong conversation id', {
+    await client.conversations.retrieve('wrong conversation id', {
       onApiError: (err: APIError) => {
         console.log('test_onApiError', err.msg);
         error = err;
@@ -110,7 +106,7 @@ async function test_global_onApiError() {
       },
       debug: false,
     });
-    await client.chat.retrieve('wrong chat id', 'wrong conversation id');
+    await client.conversations.retrieve('wrong conversation id');
   } catch (err) {
     error2 = err as APIError;
   } finally {
@@ -123,7 +119,7 @@ async function main() {
   await test_AuthenticationError();
   await test_PermissionDeniedError();
   await test_NotFoundError();
-  await test_Wrongchat();
+  await test_WrongConversation();
   await test_onApiError();
   await test_global_onApiError();
 }

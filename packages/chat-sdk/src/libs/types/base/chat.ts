@@ -1,5 +1,3 @@
-import { BotInfo } from '@coze/api';
-
 import type { BgImageInfoMap } from './ui';
 export enum ChatType {
   Bot = 'bot',
@@ -19,20 +17,15 @@ export interface SuggestPromoteInfo {
   customizedSuggestPrompt?: string;
   suggestReplyMode?: number;
 }
-export interface ChatInfo
-  extends Partial<
-    Omit<
-      BotInfo,
-      | 'bot_id'
-      | 'model_info'
-      | 'plugin_info_list'
-      | 'bot_mode'
-      | 'prompt_info'
-      | 'onboarding_info'
-    >
-  > {
+export interface ChatInfo {
   appId: string;
   type: ChatType;
+  name?: string;
+  description?: string;
+  icon_url?: string;
+  create_time?: number;
+  update_time?: number;
+  version?: string;
   bgInfo?: BgImageInfoMap;
   onboarding_info?: {
     prologue?: string;

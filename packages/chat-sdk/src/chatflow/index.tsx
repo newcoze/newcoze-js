@@ -43,7 +43,7 @@ const ChatFlowSlot: FC<PropsWithChildren<IChatFlowProps>> = props => {
       {props.children || (
         <ChatSlot
           className={cls({
-            [styles['chat-slot-websdk']]: props.project.mode === 'websdk',
+            [styles['chat-slot-websdk']]: props.mode === 'websdk',
           })}
         />
       )}

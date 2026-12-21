@@ -1,17 +1,11 @@
 import {
-  StreamChatReq,
-  RequestOptions,
-  StreamChatData,
+  type RequestOptions,
+  type StreamChatData,
   type ChatWorkflowReq,
-  CreateConversationReq,
+  type CreateConversationReq,
 } from '@coze/api';
 
-import {
-  getCdnUrl,
-  logger,
-  MiniChatError,
-  MiniChatErrorCode,
-} from '@/libs/utils';
+import { getCdnUrl, logger } from '@/libs/utils';
 import { SuggestPromoteInfo } from '@/libs/types/base/chat';
 import {
   BgImageInfo,
@@ -23,7 +17,6 @@ import {
 import { type IChatFlowProps } from '../type';
 import { getConnectorId } from './get-connector-id';
 import type {
-  ProjectInfoResp,
   WorkflowInfoResp,
   BackgroundImageResp,
 } from './chat-service-type';
@@ -48,15 +41,14 @@ export const getCustomAppInfo = (chatFlowProps: IChatFlowProps) => {
     };
   }
   return {
-    name: chatFlowProps?.project?.name,
-    icon_url: chatFlowProps?.project?.iconUrl,
+    name: chatFlowProps?.name,
+    icon_url: chatFlowProps?.iconUrl,
     onboarding_info: {
-      prologue: chatFlowProps?.project?.onBoarding?.prologue || '',
-      suggested_questions:
-        chatFlowProps?.project?.onBoarding?.suggestions || [],
+      prologue: chatFlowProps?.onBoarding?.prologue || '',
+      suggested_questions: chatFlowProps?.onBoarding?.suggestions || [],
     },
-    description: chatFlowProps.project?.desc,
-    suggestPromoteInfo: chatFlowProps.project?.suggestPromoteInfo,
+    description: chatFlowProps?.desc,
+    suggestPromoteInfo: chatFlowProps?.suggestPromoteInfo,
     bgInfo: bgInfo
       ? {
           pc: bgInfo,
@@ -89,30 +81,18 @@ export const getBgInfo = (
 };
 // eslint-disable-next-line complexity
 export const combineRequestOptions = (
-  appData?: ProjectInfoResp['data'],
   workflowData?: WorkflowInfoResp['role'],
   chatFlowProps?: IChatFlowProps,
 ) => {
-  const { icon_url: iconUrl, name = '' } = appData || {};
-
   const appInfoResult: Partial<ChatInfo> = {
-    name,
-    icon_url: iconUrl,
+    name: workflowData?.name || chatFlowProps?.defaultName || '',
+    icon_url:
+      workflowData?.avatar?.image_url || chatFlowProps?.defaultIconUrl || '',
     description: '',
     create_time: 0,
     update_time: 0,
     version: '',
   };
-  appInfoResult.onboarding_info = { prologue: '', suggested_questions: [] };
-  appInfoResult.name =
-    workflowData?.name ||
-    appInfoResult.name ||
-    chatFlowProps?.project?.defaultName;
-  appInfoResult.icon_url =
-    workflowData?.avatar?.image_url ||
-    appInfoResult.icon_url ||
-    chatFlowProps?.project.defaultIconUrl;
-
   appInfoResult.onboarding_info = {
     prologue: workflowData?.onboarding_info?.prologue || '',
     display_all_suggestions:
@@ -160,40 +140,23 @@ export class ChatFlowService extends ChatService {
   // eslint-disable-next-line complexity
   async getAppInfo() {
     const connectorId = getConnectorId(this.chatFlowProps);
-    const isWebSdk = this.chatFlowProps?.project?.mode === 'websdk';
-    const [appRes, workflowRes] = await Promise.allSettled([
-      isWebSdk
-        ? this.apiClient?.get<unknown, ProjectInfoResp>(
-            `/v1/apps/${this.chatFlowProps?.project?.id}?connector_id=${connectorId}`,
-          )
-        : null,
-      this.chatFlowProps?.workflow?.id
-        ? this.apiClient?.get<unknown, { data: WorkflowInfoResp }>(
+    const workflowRes = this.chatFlowProps?.workflow?.id
+      ? await this.apiClient
+          ?.get<unknown, { data: WorkflowInfoResp }>(
             `/v1/workflows/${this.chatFlowProps?.workflow?.id}?${[
               `connector_id=${connectorId}`,
-              `is_debug=${
-                this.chatFlowProps?.project?.mode === 'draft' ? 'true' : ''
-              }`,
-              `caller=${this.chatFlowProps?.project?.caller || ''}`,
+              `is_debug=${this.chatFlowProps?.mode === 'draft' ? 'true' : ''}`,
+              `caller=${this.chatFlowProps?.caller || ''}`,
             ].join('&')}`,
           )
-        : null,
-    ]);
-    const appData =
-      appRes?.status === 'fulfilled' ? appRes?.value?.data : undefined;
-    const workflowData =
-      workflowRes?.status === 'fulfilled'
-        ? workflowRes?.value?.data?.role
-        : undefined;
-    logger.debug('Get Workflow Info: ', { appRes, workflowRes });
-    if (isWebSdk && !appData) {
-      throw new MiniChatError(
-        MiniChatErrorCode.SDK_API_APP_UnPublished,
-        'The app is not published',
-      );
-    }
-    // 默认数据不用合并进去
-    const appInfo = combineRequestOptions(appData, workflowData);
+          .catch(error => {
+            logger.debug('Get Workflow Info error: ', error);
+            return undefined;
+          })
+      : undefined;
+    const workflowData = workflowRes?.data?.role;
+    logger.debug('Get Workflow Info: ', { workflowRes });
+    const appInfo = combineRequestOptions(workflowData);
     if (this.chatFlowProps?.workflow?.id && !appInfo.icon_url) {
       appInfo.icon_url = getCdnUrl(
         this.chatFlowProps.setting?.cdnBaseUrlPath,
@@ -212,29 +175,20 @@ export class ChatFlowService extends ChatService {
     return this._createNewConversation(true);
   }
   private async _createNewConversation(isCreateNew = false) {
-    if (this.chatFlowProps?.project?.type === 'bot') {
-      const { id: conversationId, last_section_id: sectionId = '' } =
-        await this.apiClient.conversations.create({
-          // @ts-expect-error -- linter-disable-autofix
-          connector_id: this.connectorId,
-        });
-      return { conversationId, sectionId };
-    } else {
-      const { id: conversationId, last_section_id: sectionId = '' } =
-        await this.apiClient.conversations.create({
-          app_id: this.appId,
-          conversation_name: this.chatFlowProps?.project?.conversationName,
-          get_or_create: isCreateNew,
-          workflow_id: this.chatFlowProps?.workflow?.id,
-          draft_mode: this.chatFlowProps?.project?.mode === 'draft',
-          connector_id: getConnectorId(this.chatFlowProps),
-        } as unknown as CreateConversationReq);
-      return { conversationId, sectionId };
-    }
+    const { id: conversationId, last_section_id: sectionId = '' } =
+      await this.apiClient.conversations.create({
+        conversation_name: this.chatFlowProps?.conversationName,
+        get_or_create: isCreateNew,
+        workflow_id: this.chatFlowProps?.workflow?.id,
+        draft_mode: this.chatFlowProps?.mode === 'draft',
+        connector_id: getConnectorId(this.chatFlowProps),
+      } as unknown as CreateConversationReq);
+    return { conversationId, sectionId };
   }
   // eslint-disable-next-line complexity
   asyncChat(
-    params: StreamChatReq & {
+    params: Omit<ChatWorkflowReq, 'workflow_id'> & {
+      workflow_id?: string;
       connector_id?: string;
       suggestPromoteInfo?: SuggestPromoteInfo;
     },
@@ -242,26 +196,16 @@ export class ChatFlowService extends ChatService {
   ): AsyncIterable<StreamChatData> {
     const bodyData: Record<string, unknown> = {};
     bodyData.additional_messages = params.additional_messages || [];
-    bodyData.connector_id = params.connector_id;
     bodyData.conversation_id = params.conversation_id;
 
     bodyData.workflow_id = this.chatFlowProps?.workflow?.id;
     bodyData.parameters = this.chatFlowProps?.workflow?.parameters;
     bodyData.execute_mode =
-      this.chatFlowProps?.project?.mode === 'draft' ? 'DEBUG' : undefined;
-    bodyData.app_id =
-      this.chatFlowProps?.project?.type === 'app'
-        ? this.chatFlowProps?.project?.id
-        : undefined;
-    bodyData.bot_id =
-      this.chatFlowProps?.project?.type === 'bot'
-        ? this.chatFlowProps?.project?.id
-        : undefined;
+      this.chatFlowProps?.mode === 'draft' ? 'DEBUG' : undefined;
 
     bodyData.connector_id = getConnectorId(this.chatFlowProps);
     bodyData.ext = {
-      _caller: this.chatFlowProps?.project?.caller,
-      user_id: params.user_id,
+      _caller: this.chatFlowProps?.caller,
       enable_card: 'true',
     };
     bodyData.suggest_reply_info = params.suggestPromoteInfo

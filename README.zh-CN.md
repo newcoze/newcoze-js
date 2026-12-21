@@ -10,7 +10,6 @@
 | 包名 | 描述 | 版本 |
 |---------|------------|---------|
 | [@coze/api](./packages/coze-js) | Coze API SDK | [![npm](https://img.shields.io/npm/v/@coze/api.svg)](https://www.npmjs.com/package/@coze/api) |
-| [@coze/realtime-api](./packages/realtime-api) | 实时语音 SDK | [![npm](https://img.shields.io/npm/v/@coze/realtime-api.svg)](https://www.npmjs.com/package/@coze/realtime-api) |
 | [@coze/taro-api](./packages/coze-taro) | 支持 Taro 小程序的 Coze API SDK | [![npm](https://img.shields.io/npm/v/@coze/taro-api.svg)](https://www.npmjs.com/package/@coze/taro-api) |
 | [@coze/uniapp-api](./packages/coze-uniapp) | 支持 UniApp 小程序的 Coze API SDK | [![npm](https://img.shields.io/npm/v/@coze/uniapp-api.svg)](https://www.npmjs.com/package/@coze/uniapp-api) |
 ## 🎮 示例
@@ -18,18 +17,11 @@
 在 [examples](./examples) 目录中查找每个包的使用示例：
 
 - [coze-js-node](./examples/coze-js-node) - @coze/api 的 Node.js 使用示例
-- [coze-js-web](./examples/coze-js-web) - @coze/api 的 React Web 使用示例，[预览](https://coze-js-web-example.surge.sh/)
 - [coze-js-taro](./examples/coze-js-taro) - @coze/taro-api Taro4 小程序示例
-- [coze-js-taro3](./examples/coze-js-taro3) - @coze/taro-api Taro3 小程序示例
 - [coze-js-uniapp](./examples/coze-js-uniapp) - UniApp(V3) 小程序示例
-- [coze-js-uniapp-v2](./examples/coze-js-uniapp-v2) - UniApp(V2) 小程序示例
-- [realtime-console](./examples/realtime-console) - @coze/realtime-api 完整版实时语音示例，[预览](https://coze.cn/open-platform/realtime/playground)
-- [realtime-call-up](./examples/realtime-call-up) - @coze/realtime-api 简化版实时语音示例
-- [realtime-quickstart-react](./examples/realtime-quickstart-react) - @coze/realtime-api 快速入门 React 示例
-- [realtime-quickstart-vue](./examples/realtime-quickstart-vue) - @coze/realtime-api 快速入门 Vue 示例
 - [quickstart-oauth-server](./examples/quickstart-oauth-server) - Coze SDK OAuth 示例
-- [realtime-websocket](./examples/realtime-websocket) - @coze/api/ws-tools 的 Websocket 实时语音、语音合成、语音识别示例
-- [simult-extendsion](./examples/simult-extendsion) - @coze/api/ws-tools 的同声传译示例
+- [realtime-websocket](./examples/realtime-websocket) - @coze/api/ws-tools 的 Websocket 语音合成、语音识别与同声传译示例
+- [simult-extension](./examples/simult-extension) - @coze/api/ws-tools 的同声传译示例
 
 ## 🚀 快速开始
 

@@ -4,7 +4,7 @@ import assert from 'assert';
 
 import { ChatEventType, CozeAPI, RoleType } from '@coze/api';
 
-import { botId, baseURL, apiKey } from './client';
+import { workflowId, baseURL, apiKey } from './client';
 
 async function test_timeout_global() {
   try {
@@ -20,10 +20,8 @@ async function test_timeout_global() {
       debug: true,
     });
 
-    const result = await client.chat.stream({
-      bot_id: botId,
-      user_id: '123',
-      auto_save_history: true,
+    const result = await client.workflows.chat.stream({
+      workflow_id: workflowId,
       additional_messages: [
         {
           role: RoleType.User,
@@ -52,18 +50,10 @@ async function test_timeout_with_options() {
       token: apiKey,
     });
 
-    const result = await client.chat.create(
+    const result = await client.workflows.runs.create(
       {
-        bot_id: botId,
-        user_id: '123',
-        auto_save_history: true,
-        additional_messages: [
-          {
-            role: RoleType.User,
-            content: 'Hello',
-            content_type: 'text',
-          },
-        ],
+        workflow_id: workflowId,
+        parameters: { input: 'Hello' },
       },
       {
         timeout: 10, // timeout in ms
@@ -88,18 +78,10 @@ async function test_timeout_with_signal() {
 
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 10);
-    const result = await client.chat.create(
+    const result = await client.workflows.runs.create(
       {
-        bot_id: botId,
-        user_id: '123',
-        auto_save_history: true,
-        additional_messages: [
-          {
-            role: RoleType.User,
-            content: 'Hello',
-            content_type: 'text',
-          },
-        ],
+        workflow_id: workflowId,
+        parameters: { input: 'Hello' },
       },
       {
         signal: controller.signal,
@@ -122,18 +104,10 @@ async function test_headers() {
       debug: true,
     });
 
-    const result = await client.chat.create(
+    const result = await client.workflows.runs.create(
       {
-        bot_id: botId,
-        user_id: '123',
-        auto_save_history: true,
-        additional_messages: [
-          {
-            role: RoleType.User,
-            content: 'Hello',
-            content_type: 'text',
-          },
-        ],
+        workflow_id: workflowId,
+        parameters: { input: 'Hello' },
       },
       {
         headers: {
@@ -161,11 +135,9 @@ async function test_stream_with_signal() {
     console.log('\n=====abort=====');
     controller.abort();
   }, 1500);
-  const result = await client.chat.stream(
+  const result = await client.workflows.chat.stream(
     {
-      bot_id: botId,
-      user_id: '123',
-      auto_save_history: true,
+      workflow_id: workflowId,
       additional_messages: [
         {
           role: RoleType.User,
