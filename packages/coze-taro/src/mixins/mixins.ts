@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers -- ignore */
-import Taro from '@tarojs/taro';
 import {
   type RunWorkflowReq,
   type RequestOptions,
@@ -7,10 +6,8 @@ import {
   WorkflowEvent,
   ChatEventType,
   type StreamChatData,
-  type CreateFileReq,
   type ChatWorkflowReq,
-  type FileObject,
-  type EnterMessage,
+  normalizeChatInputMessage,
 } from '@coze/api';
 
 import { type Deferred } from '../helpers/async';
@@ -27,15 +24,6 @@ export interface ChatMessage {
   event: ChatEventType;
   data: string;
 }
-
-export const handleAdditionalMessages = (
-  additional_messages?: EnterMessage[],
-) =>
-  additional_messages?.map(i => ({
-    ...i,
-    content:
-      typeof i.content === 'object' ? JSON.stringify(i.content) : i.content,
-  }));
 
 // workflows.runs.stream
 export function getWorkflowStreamMixin(api: CozeAPI) {
@@ -59,7 +47,7 @@ export function getWorkflowStreamMixin(api: CozeAPI) {
 
     sendRequest(
       {
-        url: `${api.options.baseURL ?? ''}/v1/workflow/stream_run`,
+        url: `${api.options.baseURL ?? ''}/v1/workflows/stream_run`,
         method: 'POST',
         data: params,
         headers: Object.assign(
@@ -128,9 +116,7 @@ export function getWorkflowChatStreamMixin(api: CozeAPI) {
         method: 'POST',
         data: {
           ...params,
-          additional_messages: handleAdditionalMessages(
-            params.additional_messages,
-          ),
+          message: normalizeChatInputMessage(params.message),
         },
         headers: Object.assign(
           {
@@ -146,45 +132,6 @@ export function getWorkflowChatStreamMixin(api: CozeAPI) {
     );
 
     yield* handleStreamMessages(result);
-  };
-}
-
-// files.upload
-export function getUploadFileMixin(api: CozeAPI) {
-  return async (params: CreateFileReq, options?: RequestOptions) => {
-    await refreshToken(api, params, options);
-
-    return new Promise<FileObject>((resolve, reject) => {
-      const task = Taro.uploadFile({
-        url: `${api.options.baseURL ?? ''}/v1/files/upload`,
-        header: Object.assign(
-          {
-            Authorization: `Bearer ${api.options.token}`,
-          },
-          api.options.headers,
-          options?.headers,
-        ),
-        filePath: params.file.filePath,
-        name: 'file',
-        timeout: options?.timeout ?? api.axiosOptions?.timeout,
-        success(res) {
-          if (res.statusCode !== 200) {
-            reject(new Error(res.data));
-          } else {
-            resolve(JSON.parse(res.data).data);
-          }
-        },
-        fail(res) {
-          reject(new Error(res.errMsg));
-        },
-      });
-
-      if (options?.signal) {
-        options.signal.addEventListener?.('abort', () => {
-          task.abort();
-        });
-      }
-    });
   };
 }
 

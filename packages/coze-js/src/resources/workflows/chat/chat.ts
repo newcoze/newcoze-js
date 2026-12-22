@@ -1,8 +1,8 @@
 import { APIResource } from '../../resource';
 import {
   ChatEventType,
-  type EnterMessage,
-  handleAdditionalMessages,
+  type ChatInputMessage,
+  normalizeChatInputMessage,
   type StreamChatData,
 } from '../../types';
 import { CozeError } from '../../../error';
@@ -10,15 +10,7 @@ import { type RequestOptions } from '../../../core';
 
 export class WorkflowChat extends APIResource {
   /**
-   * Execute a chat workflow. | 执行对话流
-   * @docs en: https://www.coze.cn/docs/developer_guides/workflow_chat?_lang=en
-   * @docs zh: https://www.coze.cn/docs/developer_guides/workflow_chat?_lang=zh
-   * @param params.workflow_id - Required The ID of the workflow to chat with. | 必选 要对话的工作流 ID。
-   * @param params.additional_messages - Required Array of messages for the chat. | 必选 对话的消息数组。
-   * @param params.parameters - Optional  Parameters for the workflow execution. | 可选 工作流执行的参数。
-   * @param params.conversation_id - Optional The ID of the conversation. | 可选 会话 ID。
-   * @param params.ext - Optional Additional information for the chat. | 可选 对话的附加信息。
-   * @returns AsyncGenerator<StreamChatData> | 对话数据流
+   * Executes a chatflow with SSE streaming response (POST /v1/workflows/chat).
    */
   async *stream(
     params: ChatWorkflowReq,
@@ -27,7 +19,7 @@ export class WorkflowChat extends APIResource {
     const apiUrl = '/v1/workflows/chat';
     const payload = {
       ...params,
-      additional_messages: handleAdditionalMessages(params.additional_messages),
+      message: normalizeChatInputMessage(params.message),
     };
 
     const result = await this._client.post<
@@ -37,19 +29,25 @@ export class WorkflowChat extends APIResource {
 
     for await (const message of result) {
       if (message.event === ChatEventType.DONE) {
-        const ret: StreamChatData = {
+        let data: { debug_url?: string } | '[DONE]' = '[DONE]';
+        if (message.data && message.data !== '[DONE]' && message.data !== '"[DONE]"') {
+          try {
+            data = JSON.parse(message.data);
+          } catch {
+            data = '[DONE]';
+          }
+        }
+        yield {
           event: message.event,
-          data: '[DONE]',
+          data,
         };
-        yield ret;
       } else {
         try {
-          const ret: StreamChatData = {
+          yield {
             event: message.event,
             data: JSON.parse(message.data),
           };
-          yield ret;
-        } catch (error) {
+        } catch {
           throw new CozeError(
             `Could not parse message into JSON:${message.data}`,
           );
@@ -57,12 +55,45 @@ export class WorkflowChat extends APIResource {
       }
     }
   }
+
+  /**
+   * Clears conversation context by rotating section_id (POST /v1/workflows/chat/clear).
+   */
+  async clear(
+    params: ClearChatContextReq,
+    options?: RequestOptions,
+  ): Promise<ClearChatContextData> {
+    const apiUrl = '/v1/workflows/chat/clear';
+    const response = await this._client.post<
+      ClearChatContextReq,
+      { data: ClearChatContextData }
+    >(apiUrl, params, false, options);
+    return response.data;
+  }
+}
+
+export interface SuggestReplyInfo {
+  suggest_reply_mode?: number;
+  customized_suggest_prompt?: string;
 }
 
 export interface ChatWorkflowReq {
   workflow_id: string;
-  additional_messages: EnterMessage[];
-  parameters?: Record<string, unknown>;
+  message: ChatInputMessage | string;
   conversation_id?: string;
-  ext?: Record<string, string>;
+  parameters?: Record<string, unknown> | string;
+  workflow_version?: string;
+  execute_mode?: string;
+  suggest_reply_info?: SuggestReplyInfo;
+}
+
+export interface ClearChatContextReq {
+  conversation_id: string;
+  workflow_id?: string;
+}
+
+export interface ClearChatContextData {
+  id: string;
+  conversation_id: string;
+  workflow_id: string;
 }

@@ -32,7 +32,5 @@ export default defineConfig({
     },
     getLibShared('cjs', true),
     getLibShared('esm', false),
-    getLibShared('cjs', true, 'ws-tools'),
-    getLibShared('esm', false, 'ws-tools'),
   ],
 });

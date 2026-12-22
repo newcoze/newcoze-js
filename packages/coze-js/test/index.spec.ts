@@ -1,25 +1,13 @@
 import { CozeAPI } from '../src/index';
 
 describe('CozeAPI', () => {
-  let api: CozeAPI;
-  beforeEach(() => {
-    api = new CozeAPI({ token: 'test-api-key' });
-  });
-
-  afterEach(() => {
-    vi.resetAllMocks();
-  });
-
-  it('should initialize with the correct API key', () => {
-    expect(api.getConfig().token).toEqual('test-api-key');
-  });
-
-  it('should have all the expected resources', () => {
-    expect(api.conversations).toBeDefined();
-    expect(api.files).toBeDefined();
-    expect(api.knowledge).toBeDefined();
-    expect(api.workflows).toBeDefined();
-    expect(api.workspaces).toBeDefined();
-    expect(api.audio).toBeDefined();
+  it('exposes only workflows and datasets resources', () => {
+    const client = new CozeAPI({ token: 'ncz_test_token' });
+    expect(client.workflows).toBeDefined();
+    expect(client.workflows.runs).toBeDefined();
+    expect(client.workflows.chat).toBeDefined();
+    expect(client.datasets).toBeDefined();
+    expect((client as unknown as Record<string, unknown>).conversations).toBeUndefined();
+    expect((client as unknown as Record<string, unknown>).files).toBeUndefined();
   });
 });

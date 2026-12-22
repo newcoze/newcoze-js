@@ -25,8 +25,7 @@
   "license": "MIT",
   "author": "",
   "exports": {
-    ".": "./src/index.ts",
-    "./ws-tools": "./src/ws-tool/index.ts"
+    ".": "./src/index.ts"
   },
   "main": "src/index.ts",
   "module": "src/index.ts",
@@ -35,9 +34,6 @@
     "*": {
       ".": [
         "dist/index.d.ts"
-      ],
-      "ws-tools": [
-        "dist/ws-tool/index.d.ts"
       ]
     }
   },
@@ -78,8 +74,7 @@
     "module": "dist/index.js",
     "types": "dist/index.d.ts",
     "exports": {
-      ".": "./dist/index.js",
-      "./ws-tools": "./dist/ws-tool/index.js"
+      ".": "./dist/index.js"
     }
   }
 }

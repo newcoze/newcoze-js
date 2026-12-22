@@ -22,8 +22,7 @@
   "license": "MIT",
   "author": "Leeight <leeight@gmail.com>",
   "exports": {
-    ".": "./src/index.ts",
-    "./ws-tools": "./src/ws-tools/index.ts"
+    ".": "./src/index.ts"
   },
   "main": "src/index.ts",
   "unpkg": "dist/umd/index.js",
@@ -39,9 +38,6 @@
     "*": {
       ".": [
         "dist/types/index.d.ts"
-      ],
-      "ws-tools": [
-        "dist/types/ws-tools/ws-tools/index.d.ts"
       ]
     }
   },
@@ -100,11 +96,6 @@
         "require": "./dist/cjs/index.js",
         "import": "./dist/esm/index.mjs",
         "types": "./dist/types/index.d.ts"
-      },
-      "./ws-tools": {
-        "require": "./dist/cjs/ws-tools/index.js",
-        "import": "./dist/esm/ws-tools/index.mjs",
-        "types": "./dist/types/ws-tools/ws-tools/index.d.ts"
       }
     },
     "main": "dist/cjs/index.js",

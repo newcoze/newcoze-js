@@ -1,153 +1,53 @@
-import { Datasets } from '../../src/resources/datasets';
 import { CozeAPI } from '../../src/index';
 
 describe('Datasets', () => {
-  let client: CozeAPI;
-  let datasets: Datasets;
+  const client = new CozeAPI({ token: 'ncz_test_token' });
 
-  beforeEach(() => {
-    client = new CozeAPI({ token: 'test-token' });
-    datasets = new Datasets(client);
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  describe('create', () => {
-    it('should create a dataset', async () => {
-      const mockResponse = { data: { dataset_id: 'test-dataset-id' } };
-      vi.spyOn(client, 'post').mockResolvedValue(mockResponse);
-
-      const params = {
-        name: 'Test Dataset',
-        space_id: 'test-space-id',
-        format_type: 0,
-        description: 'Test description',
-        file_id: 'test-file-id',
-      };
-
-      const result = await datasets.create(params);
-
-      expect(client.post).toHaveBeenCalledWith(
-        '/v1/datasets',
-        params,
-        false,
-        undefined,
-      );
-      expect(result).toEqual(mockResponse.data);
+  it('lists datasets via GET /v1/datasets without space_id', async () => {
+    const getSpy = vi.spyOn(client, 'get').mockResolvedValue({
+      data: {
+        total_count: 1,
+        dataset_list: [{ dataset_id: 'ds-1', name: 'FAQ', format_type: 0, status: 1 }],
+      },
     });
+    const res = await client.datasets.list({ name: 'FAQ', format_type: 0 });
+    expect(getSpy).toHaveBeenCalledWith('/v1/datasets', { name: 'FAQ', format_type: 0 }, false, undefined);
+    expect(res.total_count).toBe(1);
+    expect(res.dataset_list[0].dataset_id).toBe('ds-1');
   });
 
-  describe('list', () => {
-    it('should list datasets', async () => {
-      const mockResponse = {
-        data: {
-          dataset_id: 'test-dataset-id',
-        },
-      };
-      vi.spyOn(client, 'get').mockResolvedValue(mockResponse);
-
-      const params = {
-        space_id: 'test-space-id',
-        name: 'Test Dataset',
-        format_type: 0,
-        page_num: 1,
-        page_size: 10,
-      };
-
-      const result = await datasets.list(params);
-
-      expect(client.get).toHaveBeenCalledWith(
-        '/v1/datasets',
-        params,
-        false,
-        undefined,
-      );
-      expect(result).toEqual(mockResponse.data);
+  it('retrieves dataset chunks via POST /v1/datasets/retrieve', async () => {
+    const postSpy = vi.spyOn(client, 'post').mockResolvedValue({
+      data: {
+        chunks: [
+          {
+            slice_id: 's-1',
+            document_id: 'd-1',
+            document_name: 'guide.md',
+            dataset_id: 'ds-1',
+            content: 'hello',
+            score: 0.9,
+            extra: {},
+          },
+        ],
+      },
     });
-  });
-
-  describe('update', () => {
-    it('should update a dataset', async () => {
-      const mockResponse = undefined;
-      vi.spyOn(client, 'put').mockResolvedValue(mockResponse);
-
-      const datasetId = 'test-dataset-id';
-      const params = {
-        name: 'Updated Dataset',
-        description: 'Updated description',
-        file_id: 'updated-file-id',
-      };
-
-      await datasets.update(datasetId, params);
-
-      expect(client.put).toHaveBeenCalledWith(
-        `/v1/datasets/${datasetId}`,
-        params,
-        false,
-        undefined,
-      );
+    const res = await client.datasets.retrieve({
+      dataset_ids: ['ds-1'],
+      query: 'how to start',
+      search_type: 'hybrid',
+      top_k: 5,
     });
-  });
-
-  describe('delete', () => {
-    it('should delete a dataset', async () => {
-      const mockResponse = undefined;
-      vi.spyOn(client, 'delete').mockResolvedValue(mockResponse);
-
-      const datasetId = 'test-dataset-id';
-
-      await datasets.delete(datasetId);
-
-      expect(client.delete).toHaveBeenCalledWith(
-        `/v1/datasets/${datasetId}`,
-        false,
-        undefined,
-      );
-    });
-  });
-
-  describe('process', () => {
-    it('should process a dataset', async () => {
-      const mockResponse = {
-        data: {
-          data: [
-            {
-              url: 'test-url',
-              size: 1024,
-              type: 'pdf',
-              status: 0,
-              progress: 50,
-              update_type: 0,
-              document_name: 'test.pdf',
-              remaining_time: 30,
-            },
-          ],
-        },
-      };
-      vi.spyOn(client, 'post').mockResolvedValue(mockResponse);
-
-      const datasetId = 'test-dataset-id';
-      const params = {
-        document_ids: ['doc-1', 'doc-2'],
-      };
-
-      const result = await datasets.process(datasetId, params);
-
-      expect(client.post).toHaveBeenCalledWith(
-        `/v1/datasets/${datasetId}/process`,
-        params,
-        false,
-        undefined,
-      );
-      expect(result).toEqual(mockResponse.data);
-    });
-  });
-
-  describe('sub-resources', () => {
-    it('should have documents sub-resource', () => {
-      expect(datasets.documents).toBeDefined();
-    });
-
-    it('should have images sub-resource', () => {
-      expect(datasets.images).toBeDefined();
-    });
+    expect(postSpy).toHaveBeenCalledWith(
+      '/v1/datasets/retrieve',
+      { dataset_ids: ['ds-1'], query: 'how to start', search_type: 'hybrid', top_k: 5 },
+      false,
+      undefined,
+    );
+    expect(res.chunks).toHaveLength(1);
   });
 });

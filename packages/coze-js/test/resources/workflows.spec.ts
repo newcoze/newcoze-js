@@ -1,234 +1,104 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-
-import {
-  type RunWorkflowReq,
-  WorkflowEventType,
-} from '../../src/resources/workflows/runs/runs';
-import { WorkflowEvent } from '../../src/resources/workflows/runs/runs';
-import { Workflows } from '../../src/resources/workflows/index';
-import { ChatEventType, RoleType } from '../../src/resources/types.js';
-import { CozeAPI } from '../../src/index';
+import { ChatEventType, CozeAPI, WorkflowEventType } from '../../src/index';
 
 describe('Workflows', () => {
-  let client: CozeAPI;
-  let workflows: Workflows;
+  const client = new CozeAPI({ token: 'ncz_test_token' });
 
-  beforeEach(() => {
-    client = new CozeAPI({ token: 'test-token' });
-    workflows = new Workflows(client);
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  describe('Runs', () => {
-    describe('create', () => {
-      it('should create a workflow run', async () => {
-        const mockResponse = { data: { run_id: 'run-id' } };
-        vi.spyOn(client, 'post').mockResolvedValue(mockResponse);
-
-        const params: RunWorkflowReq = {
-          workflow_id: 'workflow-id',
-          parameters: { key: 'value' },
-          ext: { extra: 'info' },
-        };
-
-        const result = await workflows.runs.create(params);
-
-        expect(client.post).toHaveBeenCalledWith(
-          '/v1/workflow/run',
-          params,
-          false,
-          undefined,
-        );
-        expect(result).toEqual(mockResponse);
-      });
+  it('lists workflows via GET /v1/workflows', async () => {
+    const getSpy = vi.spyOn(client, 'get').mockResolvedValue({
+      data: {
+        items: [{ workflow_id: 'wf-1', workflow_name: 'demo', workflow_mode: 'workflow' }],
+        has_more: false,
+      },
     });
-
-    describe('stream', () => {
-      let mockReadableStream: ReadableStream;
-      let mockReader: ReadableStreamDefaultReader;
-
-      beforeEach(() => {
-        mockReader = {
-          read: vi.fn(),
-        } as unknown as ReadableStreamDefaultReader;
-
-        mockReadableStream = {
-          getReader: vi.fn().mockReturnValue(mockReader),
-        } as unknown as ReadableStream;
-      });
-      it('should stream workflow run events', async () => {
-        vi.spyOn(client, 'post').mockResolvedValue({
-          body: mockReadableStream,
-        });
-
-        const params: RunWorkflowReq = {
-          workflow_id: 'workflow-id',
-        };
-
-        await workflows.runs.stream(params);
-
-        // expect(client.post).toHaveBeenCalledWith('/v1/workflow/stream_run', params, true, undefined);
-        // expect(result).toBeInstanceOf(Stream);
-      });
-    });
-
-    describe('resume', () => {
-      it('should resume a workflow run', async () => {
-        const mockMessage = {
-          id: '1',
-          event: WorkflowEventType.MESSAGE,
-          data: JSON.stringify({
-            content: 'resumed content',
-            node_title: 'Test Node',
-            node_seq_id: '1',
-            node_is_finish: true,
-          }),
-        };
-
-        const mockAsyncGenerator = function* () {
-          yield mockMessage;
-        };
-
-        vi.spyOn(client, 'post').mockResolvedValue(mockAsyncGenerator());
-
-        const params = {
-          workflow_id: 'workflow-id',
-          run_id: 'run-id',
-          event_id: 'event-id',
-          type: 1,
-          input: 'user input',
-          resume_data: 'resume data',
-          interrupt_type: 1,
-        };
-
-        const messages = [];
-        for await (const message of await workflows.runs.resume(params)) {
-          messages.push(message);
-        }
-
-        expect(client.post).toHaveBeenCalledWith(
-          '/v1/workflow/stream_resume',
-          params,
-          true,
-          undefined,
-        );
-        expect(messages).toHaveLength(1);
-        expect(messages[0]).toEqual(
-          new WorkflowEvent(1, WorkflowEventType.MESSAGE, {
-            content: 'resumed content',
-            node_title: 'Test Node',
-            node_seq_id: '1',
-            node_is_finish: true,
-          }),
-        );
-      });
-    });
-
-    describe('history', () => {
-      it('should get the workflow run history', async () => {
-        const mockResponse = { data: [{ id: 'event-id' }] };
-        vi.spyOn(client, 'get').mockResolvedValue(mockResponse);
-
-        const result = await workflows.runs.history('workflow-id', 'run-id');
-
-        expect(client.get).toHaveBeenCalledWith(
-          '/v1/workflows/workflow-id/run_histories/run-id',
-          undefined,
-          false,
-          undefined,
-        );
-        expect(result).toEqual(mockResponse.data);
-      });
-    });
+    const res = await client.workflows.list({ workflow_mode: 'workflow', page_num: 1, page_size: 20 });
+    expect(getSpy).toHaveBeenCalledWith(
+      '/v1/workflows',
+      { workflow_mode: 'workflow', page_num: 1, page_size: 20 },
+      false,
+      undefined,
+    );
+    expect(res.items).toHaveLength(1);
   });
 
-  describe('Chat', () => {
-    describe('stream', () => {
-      it('should handle successful chat workflow stream', async () => {
-        // Mock the stream response
-        const mockMessages = [
-          {
-            event: ChatEventType.CONVERSATION_MESSAGE_DELTA,
-            data: JSON.stringify({ content: 'Hello' }),
-          },
-          {
-            event: ChatEventType.CONVERSATION_MESSAGE_DELTA,
-            data: JSON.stringify({ content: 'World' }),
-          },
-          { event: ChatEventType.DONE, data: '' },
-        ];
-
-        const mockAsyncGenerator = function* () {
-          for (const message of mockMessages) {
-            yield message;
-          }
-        };
-
-        vi.spyOn(client, 'post').mockResolvedValue(mockAsyncGenerator());
-
-        const params = {
-          workflow_id: 'test-workflow',
-          additional_messages: [{ role: RoleType.User, content: 'Hi' }],
-          parameters: {},
-        };
-
-        const messages = [];
-        for await (const message of client.workflows.chat.stream(params)) {
-          messages.push(message);
-        }
-
-        // Verify the results
-        expect(messages).toHaveLength(3);
-        expect(messages[0]).toEqual({
-          event: ChatEventType.CONVERSATION_MESSAGE_DELTA,
-          data: { content: 'Hello' },
-        });
-        expect(messages[1]).toEqual({
-          event: ChatEventType.CONVERSATION_MESSAGE_DELTA,
-          data: { content: 'World' },
-        });
-        expect(messages[2]).toEqual({
-          event: ChatEventType.DONE,
-          data: '[DONE]',
-        });
-
-        // Verify API call
-        expect(client.post).toHaveBeenCalledWith(
-          '/v1/workflows/chat',
-          {
-            workflow_id: 'test-workflow',
-            additional_messages: [{ role: 'user', content: 'Hi' }],
-            parameters: {},
-          },
-          true,
-          undefined,
-        );
-      });
-
-      it('should handle JSON parse error in chat workflow stream', async () => {
-        // Mock an invalid JSON response
-        const mockAsyncGenerator = function* () {
-          yield {
-            event: ChatEventType.CONVERSATION_MESSAGE_DELTA,
-            data: 'invalid json',
-          };
-        };
-
-        vi.spyOn(client, 'post').mockResolvedValue(mockAsyncGenerator());
-
-        const params = {
-          workflow_id: 'test-workflow',
-          additional_messages: [{ role: RoleType.User, content: 'Hi' }],
-          parameters: {},
-        };
-
-        await expect(async () => {
-          //  @typescript-eslint/no-unused-vars
-          for await (const message of client.workflows.chat.stream(params)) {
-            // Intentionally consume messages without using them
-            void message;
-          }
-        }).rejects.toThrow('Could not parse message into JSON:invalid json');
-      });
+  it('retrieves workflow info via GET /v1/workflows/:id', async () => {
+    const getSpy = vi.spyOn(client, 'get').mockResolvedValue({
+      data: { workflow_detail: { workflow_id: 'wf-1', workflow_name: 'demo' } },
     });
+    const res = await client.workflows.retrieve('wf-1', { include_input_output: true });
+    expect(getSpy).toHaveBeenCalledWith(
+      '/v1/workflows/wf-1',
+      { include_input_output: true },
+      false,
+      undefined,
+    );
+    expect(res.workflow_detail.workflow_id).toBe('wf-1');
+  });
+
+  it('runs and resumes non-streaming workflows via plural paths', async () => {
+    const postSpy = vi.spyOn(client, 'post').mockResolvedValue({ execute_id: 'exec-1', data: '{}' });
+    await client.workflows.runs.create({ workflow_id: 'wf-1', parameters: { q: 'hi' } });
+    expect(postSpy).toHaveBeenCalledWith(
+      '/v1/workflows/run',
+      { workflow_id: 'wf-1', parameters: { q: 'hi' } },
+      false,
+      undefined,
+    );
+
+    await client.workflows.runs.resume({
+      workflow_id: 'wf-1',
+      event_id: 'exec-1/ev-1',
+      resume_data: 'yes',
+      interrupt_type: 2,
+    });
+    expect(postSpy).toHaveBeenCalledWith(
+      '/v1/workflows/resume',
+      { workflow_id: 'wf-1', event_id: 'exec-1/ev-1', resume_data: 'yes', interrupt_type: 2 },
+      false,
+      undefined,
+    );
+  });
+
+  it('streams workflows and stream-resumes via plural paths', async () => {
+    async function* mockStream() {
+      yield { id: '0', event: WorkflowEventType.MESSAGE, data: '{"content":"hi"}' };
+      yield { id: '1', event: WorkflowEventType.DONE, data: '{}' };
+    }
+    const postSpy = vi.spyOn(client, 'post').mockResolvedValue(mockStream());
+    const events = [];
+    for await (const ev of client.workflows.runs.stream({ workflow_id: 'wf-1' })) {
+      events.push(ev);
+    }
+    expect(postSpy).toHaveBeenCalledWith('/v1/workflows/stream_run', { workflow_id: 'wf-1' }, true, undefined);
+    expect(events).toHaveLength(2);
+  });
+
+  it('streams chatflow with single-turn message and clears context', async () => {
+    async function* mockChatStream() {
+      yield {
+        event: ChatEventType.CONVERSATION_CHAT_CREATED,
+        data: '{"id":"c1","conversation_id":"conv-1","workflow_id":"wf-2","section_id":"s1","status":"created"}',
+      };
+      yield { event: ChatEventType.DONE, data: '{"debug_url":"https://example.com"}' };
+    }
+    const postSpy = vi.spyOn(client, 'post').mockResolvedValueOnce(mockChatStream());
+    const events = [];
+    for await (const ev of client.workflows.chat.stream({ workflow_id: 'wf-2', message: 'hello' })) {
+      events.push(ev);
+    }
+    expect(postSpy).toHaveBeenCalledWith(
+      '/v1/workflows/chat',
+      { workflow_id: 'wf-2', message: { content: 'hello', content_type: 'text' } },
+      true,
+      undefined,
+    );
+    expect(events).toHaveLength(2);
+
+    postSpy.mockResolvedValueOnce({ data: { id: 's2', conversation_id: 'conv-1', workflow_id: 'wf-2' } });
+    const cleared = await client.workflows.chat.clear({ conversation_id: 'conv-1', workflow_id: 'wf-2' });
+    expect(cleared.id).toBe('s2');
   });
 });

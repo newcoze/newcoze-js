@@ -1,98 +1,32 @@
-# Monorepo of Coze Orz
-[![codecov](https://codecov.io/gh/coze-dev/coze-js/graph/badge.svg?token=W5EBMZ0NUE)](https://codecov.io/gh/coze-dev/coze-js) ![ci](https://github.com/coze-dev/coze-js/actions/workflows/ci@main.yml/badge.svg)
+# Newcoze JavaScript / TypeScript SDK (`@coze/api`)
 
-English | [简体中文](./README.zh-CN.md)
+JS/TS SDK aligned 1:1 with the Newcoze OpenAPI v1 specification (`docs/openapi.md`).
 
-## 📦 Packages
+## Authentication
 
-This monorepo contains the following packages:
+Only space-bound API Key authentication (`token`) is supported:
 
-| Package | Description | Version |
-|---------|------------|---------|
-| [@coze/api](./packages/coze-js) | Coze API SDK | [![npm](https://img.shields.io/npm/v/@coze/api.svg)](https://www.npmjs.com/package/@coze/api) |
-| [@coze/taro-api](./packages/coze-taro) | Taro Mini Program Coze API SDK | [![npm](https://img.shields.io/npm/v/@coze/taro-api.svg)](https://www.npmjs.com/package/@coze/taro-api) |
-| [@coze/uniapp-api](./packages/coze-uniapp) | UniApp Mini Program Coze API SDK | [![npm](https://img.shields.io/npm/v/@coze/uniapp-api.svg)](https://www.npmjs.com/package/@coze/uniapp-api) |
+```ts
+import { CozeAPI } from '@coze/api';
 
-
-## 🎮 Examples
-
-Find usage examples for each package in the [examples](./examples) directory:
-
-- [coze-js-node](./examples/coze-js-node) - Node.js Demo for @coze/api
-- [coze-js-taro](./examples/coze-js-taro) - Taro4 Mini Program Demo for @coze/taro-api
-- [coze-js-uniapp](./examples/coze-js-uniapp) - UniApp(V3) Mini Program Demo for @coze/uniapp-api
-- [quickstart-oauth-server](./examples/quickstart-oauth-server) - Quickstart OAuth Server Demo for Coze SDK
-- [realtime-websocket](./examples/realtime-websocket) - Websocket audio Demo (ASR, TTS, Simult Interpretation) for @coze/api/ws-tools
-- [simult-extension](./examples/simult-extension) - Simult interpretation Extension Demo for @coze/api/ws-tools
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js 18+ (LTS/Hydrogen recommended)
-- pnpm 9.12.0
-- Rush 5.140.0
-
-### Installation
-
-1. **Install Node.js 18+**
-
-``` bash
-nvm install lts/hydrogen
-nvm alias default lts/hydrogen # set default node version
-nvm use lts/hydrogen
+const client = new CozeAPI({
+  token: process.env.NEWCOZE_API_TOKEN!,
+  baseURL: 'http://localhost:8888',
+});
 ```
 
-2. **Clone the repository**
+## Supported Endpoints (11)
 
-``` bash
-git clone git@github.com:coze-dev/coze-js.git
-```
-
-3. **Install required global dependencies**
-
-``` bash
-npm i -g pnpm@9.12.0 @microsoft/rush@5.140.0
-```
-
-4. **Install project dependencies**
-
-``` bash
-rush update
-```
-
-5. **Build the project**
-
-``` bash
-rush build
-```
-
-After that, you can start to develop projects inside this repository.
-
-Enjoy it!
-
-## 🔨 Development
-
-Each package in this monorepo can be developed and published independently. To start developing:
-
-1. Navigate to the package directory:
-
-``` bash
-cd packages/<package-name>
-```
-
-2. Start development:
-
-``` bash
-npm run start
-```
-
-## 📖 Documentation
-
-- [Official Documentation](https://www.coze.com/docs/developer_guides/nodejs_overview)
-- [Contributing Guidelines](./CONTRIBUTING.md)
-- [How to publish](./docs/publish.md)
-
-## 📄 License
-
-[MIT](./LICENSE)
+| Endpoint | Method |
+|---|---|
+| `GET /v1/workflows` | `client.workflows.list` |
+| `GET /v1/workflows/:workflow_id` | `client.workflows.retrieve` |
+| `POST /v1/workflows/run` | `client.workflows.runs.create` |
+| `POST /v1/workflows/stream_run` | `client.workflows.runs.stream` |
+| `POST /v1/workflows/resume` | `client.workflows.runs.resume` |
+| `POST /v1/workflows/stream_resume` | `client.workflows.runs.streamResume` |
+| `GET /v1/workflows/:workflow_id/run_histories/:execute_id` | `client.workflows.runs.history` |
+| `POST /v1/workflows/chat` | `client.workflows.chat.stream` |
+| `POST /v1/workflows/chat/clear` | `client.workflows.chat.clear` |
+| `GET /v1/datasets` | `client.datasets.list` |
+| `POST /v1/datasets/retrieve` | `client.datasets.retrieve` |
