@@ -1,94 +1,33 @@
-# Contributing to coze-js
+# Contributing to newcoze-js
 
-## Quick Start
+## Prerequisites
 
-### Prerequisites
+- Node.js 18 or newer (the package targets `>=18`)
 
-- Node.js 18+ (LTS/Hydrogen recommended)
-- pnpm 9.12.0
-- Rush 5.14.0
+## Setup
 
-### Installation
-
-1. **Install Node.js 18+**
-
-``` bash
-nvm install lts/hydrogen
-nvm alias default lts/hydrogen # set default node version
-nvm use lts/hydrogen
+```bash
+npm install
 ```
 
-2. **Clone the repository**
+## Common tasks
 
-``` bash
-git clone git@github.com:coze-dev/coze-js.git
+```bash
+npm run typecheck   # TypeScript type check (src + tests)
+npm test            # Run the vitest suite once
+npm run test:watch  # Run the vitest suite in watch mode
+npm run build       # Build cjs / esm / umd + type declarations with rslib
+npm run format      # Format the repository with prettier
 ```
 
-3. **Install required global dependencies**
+## Scope
 
-``` bash
-npm i -g pnpm@9.12.0 @microsoft/rush@5.14.0
-```
+This package implements the Newcoze OpenAPI v1 contract only. Before adding a
+method, check the contract in `newcoze/docs/openapi.md`; anything outside the 11
+documented endpoints does not belong here.
 
-4. **Install project dependencies**
+## Pull requests
 
-``` bash
-rush update
-```
-
-After that, you can start to develop projects inside this repository.
-
-
-## Submitting Changes
-
-1. Create a new branch from `main` using the format:
-   - `feat/description` for features
-   - `fix/description` for bug fixes
-   - `docs/description` for documentation
-   - `chore/description` for maintenance
-
-2. Write code and tests
-   - Follow our coding standards
-   - Add/update tests for changes
-   - Update documentation if needed
-
-3. Ensure quality
-   - Run `cd path/to/packageName && npm test` for all tests
-   - Run `rush lint` for code style
-   - Run `rush build` to verify build
-
-4. Create Pull Request
-   - Use the PR template
-   - Link related issues
-   - Provide clear description of changes
-
-5. Review Process
-   - Maintainers will review your PR
-   - Address review feedback if any
-   - Changes must pass CI checks
-
-6. Commit Message Format
-   ```
-   type(scope): subject
-   body
-   ```
-   Types: feat, fix, docs, style, refactor, test, chore
-
-## Reporting Bugs
-
-Report bugs via [GitHub Issues](https://github.com/coze-dev/coze-js/issues/new/choose). Please include:
-
-- Issue description
-- Steps to reproduce
-- Expected behavior
-- Actual behavior
-- Code examples (if applicable)
-
-## Documentation
-
-- Update API documentation for interface changes
-- Update README.md if usage is affected
-
-## License
-
-This project is under the [MIT License](http://choosealicense.com/licenses/mit/). By submitting code, you agree to these terms.
+1. Keep the change set scoped to a single topic.
+2. Add or update unit tests for every behavioural change.
+3. Make sure `npm run typecheck && npm test && npm run build` passes locally.

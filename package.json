@@ -1,0 +1,73 @@
+{
+  "name": "@newcoze/api",
+  "version": "1.3.9",
+  "description": "Newcoze OpenAPI SDK for Node.js and browsers | Newcoze OpenAPI SDK for Node.js and browsers",
+  "keywords": [
+    "newcoze",
+    "ai",
+    "nodejs",
+    "sdk",
+    "workflow",
+    "chatflow",
+    "typescript"
+  ],
+  "homepage": "https://github.com/newcoze/newcoze-js#readme",
+  "bugs": {
+    "url": "https://github.com/newcoze/newcoze-js/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/newcoze/newcoze-js.git"
+  },
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/esm/index.mjs",
+      "require": "./dist/cjs/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.mjs",
+  "types": "./dist/types/index.d.ts",
+  "unpkg": "./dist/umd/index.js",
+  "browser": {
+    "os": false
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md",
+    "README.zh-CN.md"
+  ],
+  "scripts": {
+    "build": "rslib build",
+    "format": "prettier --write .",
+    "start": "rslib build -w",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:cov": "vitest --coverage --run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@rslib/core": "0.0.18",
+    "@swc/core": "^1.3.14",
+    "@types/node": "^20",
+    "@vitest/coverage-v8": "~2.1.9",
+    "axios": "^1.7.7",
+    "prettier": "^3.3.3",
+    "typescript": "^5.5.3",
+    "vitest": "~2.1.9"
+  },
+  "peerDependencies": {
+    "axios": "^1.7.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  }
+}
