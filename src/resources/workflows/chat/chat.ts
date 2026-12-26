@@ -41,6 +41,18 @@ export class WorkflowChat extends APIResource {
           event: message.event,
           data,
         };
+      } else if (message.event === ChatEventType.ERROR) {
+        try {
+          yield {
+            event: message.event,
+            data: JSON.parse(message.data),
+          };
+        } catch {
+          yield {
+            event: message.event,
+            data: { code: 0, msg: message.data },
+          };
+        }
       } else {
         try {
           yield {

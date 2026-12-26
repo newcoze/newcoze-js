@@ -45,7 +45,7 @@ describe('Error classes', () => {
         },
       };
       const message = 'API Error';
-      const headers = new AxiosHeaders({ 'x-tt-logid': '12345' });
+      const headers = new AxiosHeaders({ 'x-log-id': '12345' });
 
       const error = new APIError(status, errorBody, message, headers);
 
@@ -66,7 +66,7 @@ describe('Error classes', () => {
           detail: 'Invalid input',
         },
       };
-      const headers = new AxiosHeaders({ 'x-tt-logid': '12345' });
+      const headers = new AxiosHeaders({ 'x-log-id': '12345' });
 
       const error = new APIError(status, errorBody, undefined, headers);
 

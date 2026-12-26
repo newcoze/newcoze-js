@@ -75,7 +75,6 @@ export interface Dataset {
   dataset_id: string;
   name: string;
   description: string;
-  icon_uri: string;
   source_type?: number;
   latest_version: string;
   latest_release_id: string;
@@ -85,6 +84,7 @@ export interface Dataset {
 
 export interface ListDatasetData {
   total_count: number;
+  has_more?: boolean;
   dataset_list: Dataset[];
 }
 
@@ -135,4 +135,5 @@ export interface DatasetVersion {
 export interface ListDatasetVersionsData {
   versions: DatasetVersion[];
   total_count: number;
+  has_more?: boolean;
 }

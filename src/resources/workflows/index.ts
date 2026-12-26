@@ -63,6 +63,7 @@ export interface WorkflowSummary {
 export interface ListWorkflowsData {
   items: WorkflowSummary[];
   has_more: boolean;
+  total_count?: number;
 }
 
 export interface ParameterSchema {

@@ -2,7 +2,7 @@ import { ChatEventType, NewcozeAPI, WorkflowEventType } from '../../src/index';
 
 describe('Workflows', () => {
   const client = new NewcozeAPI({
-    token: 'ncz_test_token',
+    token: 'sk-test_token',
     baseURL: 'https://api.newcoze.test',
   });
 
@@ -135,5 +135,36 @@ describe('Workflows', () => {
       workflow_id: 'wf-2',
     });
     expect(cleared.id).toBe('s2');
+  });
+
+  it('gracefully handles non-JSON SSE error data in chat and workflow streams', async () => {
+    async function* mockChatErrStream() {
+      yield { event: ChatEventType.ERROR, data: 'plain text error' };
+    }
+    vi.spyOn(client, 'post').mockResolvedValueOnce(mockChatErrStream());
+    const chatEvents = [];
+    for await (const ev of client.workflows.chat.stream({
+      workflow_id: 'wf-2',
+      message: 'hello',
+    })) {
+      chatEvents.push(ev);
+    }
+    expect(chatEvents).toEqual([
+      { event: ChatEventType.ERROR, data: { code: 0, msg: 'plain text error' } },
+    ]);
+
+    async function* mockRunErrStream() {
+      yield { id: '1', event: WorkflowEventType.ERROR, data: 'gateway timeout' };
+    }
+    vi.spyOn(client, 'post').mockResolvedValueOnce(mockRunErrStream());
+    const runEvents = [];
+    for await (const ev of client.workflows.runs.stream({ workflow_id: 'wf-1' })) {
+      runEvents.push(ev);
+    }
+    expect(runEvents[0].event).toBe(WorkflowEventType.ERROR);
+    expect(runEvents[0].data).toEqual({
+      error_code: 0,
+      error_message: 'gateway timeout',
+    });
   });
 });

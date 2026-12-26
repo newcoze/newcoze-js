@@ -35,6 +35,19 @@ export class Runs extends APIResource {
         if (message.event === WorkflowEventType.DONE) {
           const parsed = message.data ? JSON.parse(message.data) : undefined;
           yield new WorkflowEvent(Number(message.id), WorkflowEventType.DONE, parsed);
+        } else if (message.event === WorkflowEventType.ERROR) {
+          try {
+            yield new WorkflowEvent(
+              Number(message.id),
+              message.event,
+              JSON.parse(message.data),
+            );
+          } catch {
+            yield new WorkflowEvent(Number(message.id), message.event, {
+              error_code: 0,
+              error_message: message.data,
+            });
+          }
         } else {
           yield new WorkflowEvent(
             Number(message.id),
@@ -78,6 +91,19 @@ export class Runs extends APIResource {
         if (message.event === WorkflowEventType.DONE) {
           const parsed = message.data ? JSON.parse(message.data) : undefined;
           yield new WorkflowEvent(Number(message.id), WorkflowEventType.DONE, parsed);
+        } else if (message.event === WorkflowEventType.ERROR) {
+          try {
+            yield new WorkflowEvent(
+              Number(message.id),
+              message.event,
+              JSON.parse(message.data),
+            );
+          } catch {
+            yield new WorkflowEvent(Number(message.id), message.event, {
+              error_code: 0,
+              error_message: message.data,
+            });
+          }
         } else {
           yield new WorkflowEvent(
             Number(message.id),

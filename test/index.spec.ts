@@ -3,7 +3,7 @@ import { NewcozeAPI } from '../src/index';
 describe('NewcozeAPI', () => {
   it('exposes only workflows and datasets resources', () => {
     const client = new NewcozeAPI({
-      token: 'ncz_test_token',
+      token: 'sk-test_token',
       baseURL: 'https://api.newcoze.test',
     });
     expect(client.workflows).toBeDefined();
@@ -18,7 +18,7 @@ describe('NewcozeAPI', () => {
 
   it('requires an explicit baseURL', () => {
     expect(
-      () => new NewcozeAPI({ token: 'ncz_test_token' } as never),
+      () => new NewcozeAPI({ token: 'sk-test_token' } as never),
     ).toThrow(/baseURL is required/);
   });
 });

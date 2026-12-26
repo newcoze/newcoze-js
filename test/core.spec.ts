@@ -52,7 +52,7 @@ describe('APIClient', () => {
           () =>
             new APIClient({
               baseURL: 'https://api.example.com',
-              token: 'ncz_xxx',
+              token: 'sk-xxx',
             }),
         ).toThrow(
           'Browser environments do not allow embedding API keys by default. Set `allowApiKeyInBrowser: true` if explicitly intended.',

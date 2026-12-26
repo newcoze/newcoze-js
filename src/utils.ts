@@ -57,9 +57,8 @@ export function mergeConfig(...objects: any[]) {
 
 /**
  * Detects a secret API key so that it is not embedded in browser bundles by
- * accident. Newcoze issues `ncz_` keys; `pat_` is still recognised for
- * compatibility with tokens minted by earlier tooling.
+ * accident. Newcoze issues `sk-` API keys.
  */
 export function isApiKey(token?: string) {
-  return !!token?.startsWith('ncz_') || !!token?.startsWith('pat_');
+  return !!token?.startsWith('sk-');
 }

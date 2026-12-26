@@ -23,7 +23,7 @@ export class APIError extends NewcozeError {
     super(`${APIError.makeMessage(status, error, message, headers)}`);
     this.status = status;
     this.headers = headers;
-    this.logid = error?.detail?.logid || headers?.['x-tt-logid'];
+    this.logid = error?.detail?.logid || headers?.['x-log-id'];
 
     this.code = error?.code;
     this.msg = error?.msg;
@@ -52,7 +52,7 @@ export class APIError extends NewcozeError {
       if (detail?.detail && msg !== detail.detail) {
         list.push(`detail: ${detail.detail}`);
       }
-      const logId = detail?.logid || headers?.['x-tt-logid'];
+      const logId = detail?.logid || headers?.['x-log-id'];
       if (logId) {
         list.push(`logid: ${logId}`);
       }

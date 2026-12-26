@@ -2,7 +2,7 @@ import { NewcozeAPI } from '../../src/index';
 
 describe('Datasets', () => {
   const client = new NewcozeAPI({
-    token: 'ncz_test_token',
+    token: 'sk-test_token',
     baseURL: 'https://api.newcoze.test',
   });
 
@@ -19,7 +19,6 @@ describe('Datasets', () => {
             dataset_id: '1000001',
             name: 'FAQ',
             description: '',
-            icon_uri: '',
             source_type: 0,
             latest_version: 'v1.0.2',
             latest_release_id: '8001',
