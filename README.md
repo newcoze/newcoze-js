@@ -28,7 +28,7 @@ This package implements exactly the 11 RESTful endpoints of the OpenAPI v1 contr
 | 8 | POST | `/v1/workflows/chat` | `client.workflows.chat.stream()` |
 | 9 | POST | `/v1/workflows/chat/clear` | `client.workflows.chat.clear()` |
 | 10 | GET | `/v1/datasets` | `client.datasets.list()` |
-| 11 | POST | `/v1/datasets/retrieve` | `client.datasets.retrieve()` |
+| 11 | POST | `/v1/datasets/retrieval` | `client.datasets.retrieve()` |
 
 Everything outside this contract (OAuth, JWT, WebSocket speech, file upload, knowledge-base
 management, workspaces, variables, bots, apps, templates) is intentionally **not** part of this

@@ -27,7 +27,7 @@
 | 8 | POST | `/v1/workflows/chat` | `client.workflows.chat.stream()` |
 | 9 | POST | `/v1/workflows/chat/clear` | `client.workflows.chat.clear()` |
 | 10 | GET | `/v1/datasets` | `client.datasets.list()` |
-| 11 | POST | `/v1/datasets/retrieve` | `client.datasets.retrieve()` |
+| 11 | POST | `/v1/datasets/retrieval` | `client.datasets.retrieve()` |
 
 契约之外的能力（OAuth、JWT、WebSocket 语音、文件上传、知识库管理、工作空间、变量、机器人、
 应用、模板等）**不在**本包范围内。

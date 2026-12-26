@@ -3,8 +3,7 @@ import { type RequestOptions } from '../../core';
 
 export class Datasets extends APIResource {
   /**
-   * Lists published knowledge datasets in the API key's workspace (GET /v1/datasets).
-   * Only Enable datasets with an active latest release are returned.
+   * Lists enabled knowledge datasets in the API key's workspace (GET /v1/datasets).
    */
   async list(
     params?: ListDatasetReq,
@@ -19,29 +18,29 @@ export class Datasets extends APIResource {
   }
 
   /**
-   * Performs RAG retrieval across one or more knowledge datasets (POST /v1/datasets/retrieve).
+   * Performs Dify-compatible RAG retrieval with Newcoze release version pinning
+   * (POST /v1/datasets/retrieval).
    */
   async retrieve(
     params: RetrieveDatasetReq,
     options?: RequestOptions,
   ): Promise<RetrieveDatasetData> {
-    if (!params || !Array.isArray(params.datasets) || params.datasets.length === 0) {
-      throw new Error('retrieve requires non-empty datasets: Array<{dataset_id: string; version?: string}>');
+    if (!params || !params.knowledge_id || !params.knowledge_id.trim()) {
+      throw new Error('retrieve requires non-empty knowledge_id');
     }
-    for (const d of params.datasets) {
-      if (!d || !d.dataset_id) {
-        throw new Error('each datasets[] item requires dataset_id');
-      }
-      if (d.version === 'draft') {
-        throw new Error("version 'draft' is not allowed in OpenAPI retrieve");
-      }
+    if (!params.query || !params.query.trim()) {
+      throw new Error('retrieve requires non-empty query');
     }
-    const apiUrl = '/v1/datasets/retrieve';
-    const response = await this._client.post<
-      RetrieveDatasetReq,
-      { data: RetrieveDatasetData }
-    >(apiUrl, params, false, options);
-    return response.data;
+    if (params.version === 'draft') {
+      throw new Error("version 'draft' is not allowed in OpenAPI retrieval");
+    }
+    const apiUrl = '/v1/datasets/retrieval';
+    return await this._client.post<RetrieveDatasetReq, RetrieveDatasetData>(
+      apiUrl,
+      params,
+      false,
+      options,
+    );
   }
 
   /**
@@ -77,6 +76,7 @@ export interface Dataset {
   name: string;
   description: string;
   icon_uri: string;
+  source_type?: number;
   latest_version: string;
   latest_release_id: string;
   doc_count: number;
@@ -88,44 +88,33 @@ export interface ListDatasetData {
   dataset_list: Dataset[];
 }
 
-export interface DatasetRef {
-  dataset_id: string;
-  version?: string; // 'latest' | 'vX.Y.Z'，省略默认 'latest'
+export interface RetrievalSetting {
+  top_k?: number;
+  score_threshold?: number;
 }
 
 export interface RetrieveDatasetReq {
-  datasets: DatasetRef[];
+  knowledge_id: string;
+  version?: string; // 'latest' | 'vX.Y.Z' | 'external'
   query: string;
+  retrieval_setting?: RetrievalSetting;
   search_type?: SearchType;
-  top_k?: number;
-  min_score?: number; // 默认 0；非零仅在 semantic 未开 rerank 或开启 rerank 时合法
   enable_rerank?: boolean;
 }
 
-export interface RetrievedChunk {
-  slice_id: string;
-  document_id: string;
-  document_name: string;
-  dataset_id: string;
+export interface RetrievedRecord {
   content: string;
-  context_content: string;
   score: number;
-  version: string;
-  release_id: string;
-  manifest_hash: string;
-  extra: Record<string, string>;
-}
-
-export interface ResolvedDataset {
-  dataset_id: string;
-  version: string;
-  release_id: string;
-  manifest_hash: string;
+  title: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface RetrieveDatasetData {
-  chunks: RetrievedChunk[];
-  resolved: ResolvedDataset[];
+  records: RetrievedRecord[];
+  knowledge_id: string;
+  version: string;
+  release_id?: string;
+  manifest_hash?: string;
 }
 
 export interface ListDatasetVersionsReq {
