@@ -89,7 +89,6 @@ export interface WorkflowDetailData {
   workflow_detail: WorkflowSummary;
   input?: WorkflowInputSchema;
   output?: WorkflowOutputSchema;
-  chat_flow_role?: Record<string, unknown>;
 }
 
 export * from './runs/index';
