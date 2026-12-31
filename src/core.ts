@@ -23,6 +23,11 @@ export type RequestOptions = Omit<
   debug?: boolean;
   /** Error callback for API errors. Will be called when an API error occurs, but the error will still be thrown */
   onApiError?: (error: APIError) => void;
+  /**
+   * Whether to throw an APIError when an SSE Error/error event is received on a stream.
+   * Defaults to true; set to false to yield the Error event object instead.
+   */
+  raiseOnError?: boolean;
 } & Record<string, unknown>;
 
 export type GetToken = string | (() => Promise<string> | string);
@@ -121,9 +126,12 @@ export class APIClient {
       headers['X-Newcoze-Client-User-Agent'] = getNodeClientUserAgent();
     }
 
+    const axiosOptions = { ...(options || {}) };
+    delete axiosOptions.raiseOnError;
+
     const config = mergeConfig(
       this.axiosOptions,
-      options,
+      axiosOptions,
       { headers },
       { headers: this.headers || {} },
     );
@@ -158,52 +166,104 @@ export class APIClient {
       const responseHeaders = (response.headers ??
         (response as unknown as Record<string, string>).header ??
         {}) as Record<string, string>;
-      const contentType = responseHeaders['content-type'];
+      const contentType =
+        typeof (responseHeaders as { get?: (n: string) => unknown }).get === 'function'
+          ? String(
+              (responseHeaders as unknown as { get: (n: string) => unknown }).get('content-type') || '',
+            )
+          : responseHeaders['content-type'];
+      const status = response.status ?? 200;
+      const isNon2xx = status < 200 || status >= 300;
 
       if (isStream) {
-        if (contentType && contentType.includes('application/json')) {
+        if (isNon2xx || (contentType && contentType.includes('application/json'))) {
           // Streaming endpoints answer with text/event-stream. A JSON body here
           // is an error envelope, and because the request was made with
           // `responseType: 'stream'` the body still has to be drained before it
           // can be parsed.
           const raw = await readStreamToString(response.data);
           let result:
-            | ({ code: number; msg?: string } & Record<string, unknown>)
+            | ({ code?: number; msg?: string } & Record<string, unknown>)
             | undefined;
           try {
             result = JSON.parse(raw);
           } catch {
             result = undefined;
           }
-          if (result) {
-            const { code, msg } = result;
-            if (code !== 0 && code !== undefined) {
+          if (result && typeof result === 'object') {
+            const { msg } = result;
+            const rawCode = result.code;
+            const code =
+              typeof rawCode === 'number'
+                ? rawCode
+                : rawCode !== undefined && rawCode !== null && rawCode !== ''
+                  ? Number(rawCode)
+                  : undefined;
+            if (isNon2xx || (code !== 0 && code !== undefined)) {
+              const errBody: ErrorRes = {
+                ...(result as unknown as ErrorRes),
+                code: code !== undefined && !Number.isNaN(code) ? code : status,
+                msg:
+                  (msg as string | undefined) ??
+                  (typeof result.message === 'string' ? result.message : raw),
+              };
               throw APIError.generate(
-                response.status,
-                result as ErrorRes,
-                msg,
+                status,
+                errBody,
+                errBody.msg || `HTTP ${status}`,
                 response.headers as AxiosResponseHeaders,
               );
             }
+          }
+          if (isNon2xx) {
+            throw APIError.generate(
+              status,
+              undefined,
+              raw || `HTTP ${status}`,
+              response.headers as AxiosResponseHeaders,
+            );
           }
           throw new Errors.NewcozeError(
             `Expected a text/event-stream response for a streaming request, but received: ${raw}`,
           );
         }
-        return stream() as Rsp;
+        const streamGen = stream();
+        const rh = response.headers as unknown as Record<string, unknown> & {
+          get?: (name: string) => unknown;
+        };
+        const headerLogid =
+          typeof rh?.get === 'function' ? rh.get('x-log-id') : rh?.['x-log-id'];
+        if (headerLogid) {
+          (streamGen as unknown as Record<string, unknown>).logid = String(headerLogid);
+        }
+        return streamGen as Rsp;
       }
 
       if (contentType && contentType.includes('application/json')) {
-        const result = (await json()) as { code: number; msg: string } & Record<
+        const result = (await json()) as { code?: number; msg?: string } & Record<
           string,
           unknown
         >;
-        const { code, msg } = result;
-        if (code !== 0 && code !== undefined) {
+        const { msg } = result;
+        const rawCode = result.code;
+        const code =
+          typeof rawCode === 'number'
+            ? rawCode
+            : rawCode !== undefined && rawCode !== null
+              ? Number(rawCode)
+              : undefined;
+        if (isNon2xx || (code !== 0 && code !== undefined)) {
+          const errBody: ErrorRes = {
+            ...(result as unknown as ErrorRes),
+            code: code !== undefined && !Number.isNaN(code) ? code : status,
+            msg:
+              msg ??
+              (typeof result.message === 'string' ? result.message : ''),
+          };
           throw APIError.generate(
-            response.status,
-            result as ErrorRes,
-            msg,
+            status,
+            errBody,
+            msg || `HTTP ${status}`,
             response.headers as AxiosResponseHeaders,
           );
         }

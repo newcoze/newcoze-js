@@ -23,10 +23,27 @@ export interface FetchAPIOptions extends AxiosRequestConfig {
   isStreaming?: boolean;
 }
 
-const handleError = (error: any) => {
-  if (error.isAxiosError || (error.code && error.message)) {
+const isStreamLike = (data: unknown): boolean => {
+  if (!data || typeof data !== 'object') {
+    return false;
+  }
+  const d = data as any;
+  return (
+    typeof d[Symbol.asyncIterator] === 'function' ||
+    typeof d.getReader === 'function' ||
+    (typeof d.on === 'function' && typeof d.pipe === 'function')
+  );
+};
+
+const handleError = async (error: any): Promise<NewcozeError> => {
+  if (error instanceof NewcozeError) {
+    return error;
+  }
+  if (error?.isAxiosError || (error?.code && error?.message) || error?.response) {
     if (
-      (error.code === 'ECONNABORTED' && error.message.includes('timeout')) ||
+      (error.code === 'ECONNABORTED' &&
+        typeof error.message === 'string' &&
+        error.message.includes('timeout')) ||
       error.code === 'ETIMEDOUT'
     ) {
       return new TimeoutError(
@@ -37,19 +54,70 @@ const handleError = (error: any) => {
       );
     } else if (error.code === 'ERR_CANCELED') {
       return new APIUserAbortError(error.message);
-    } else {
-      return APIError.generate(
-        error.response?.status || 500,
-        error.response?.data as ErrorRes,
-        error.message,
-        error.response?.headers as AxiosResponseHeaders,
-      );
     }
+
+    const status = error.response?.status ?? 500;
+    const headers = error.response?.headers as AxiosResponseHeaders;
+    if (error.response) {
+      let body: any = error.response.data;
+      if (isStreamLike(body)) {
+        let raw = '';
+        try {
+          raw = await readStreamToString(body);
+        } catch {
+          return APIError.generate(status, undefined, error.message, headers);
+        }
+        try {
+          body = raw ? JSON.parse(raw) : undefined;
+        } catch {
+          return APIError.generate(
+            status,
+            undefined,
+            raw || error.message || `http status code: ${status}`,
+            headers,
+          );
+        }
+      } else if (typeof body === 'string') {
+        const raw = body;
+        try {
+          body = raw ? JSON.parse(raw) : undefined;
+        } catch {
+          return APIError.generate(
+            status,
+            undefined,
+            raw || error.message || `http status code: ${status}`,
+            headers,
+          );
+        }
+      }
+
+      if (body && typeof body === 'object' && !Array.isArray(body)) {
+        const errBody: any = { ...body };
+        if (errBody.code === undefined || errBody.code === null) {
+          errBody.code = status;
+        }
+        if (errBody.msg === undefined || errBody.msg === null) {
+          if (typeof errBody.message === 'string') {
+            errBody.msg = errBody.message;
+          } else if (typeof errBody.error_msg === 'string') {
+            errBody.msg = errBody.error_msg;
+          }
+        }
+        return APIError.generate(status, errBody as ErrorRes, error.message, headers);
+      }
+    }
+
+    return APIError.generate(
+      status,
+      undefined,
+      error.message || `http status code: ${status}`,
+      headers,
+    );
   } else {
     return APIError.generate(
       500,
       undefined,
-      `Unexpected error: ${error.message}`,
+      `Unexpected error: ${error?.message ?? String(error)}`,
       undefined,
     );
   }
@@ -74,24 +142,51 @@ export async function readStreamToString(stream: unknown): Promise<string> {
   if (typeof anyStream.text === 'function') {
     return await anyStream.text();
   }
-  const reader = anyStream[Symbol.asyncIterator]
-    ? anyStream[Symbol.asyncIterator]()
-    : anyStream.getReader();
-  const decoder = new TextDecoder();
-  let out = '';
-  while (true) {
-    const { done, value } = await (reader.next
-      ? reader.next()
-      : reader.read());
-    if (done) {
-      break;
-    }
-    out +=
-      typeof value === 'string'
-        ? value
-        : decoder.decode(value, { stream: true });
+  if (
+    typeof ArrayBuffer !== 'undefined' &&
+    (stream instanceof ArrayBuffer || ArrayBuffer.isView(stream as ArrayBufferView))
+  ) {
+    return new TextDecoder().decode(stream as ArrayBufferView);
   }
-  return out;
+  if (anyStream[Symbol.asyncIterator] || anyStream.getReader) {
+    const reader = anyStream[Symbol.asyncIterator]
+      ? anyStream[Symbol.asyncIterator]()
+      : anyStream.getReader();
+    const decoder = new TextDecoder();
+    let out = '';
+    while (true) {
+      const { done, value } = await (reader.next
+        ? reader.next()
+        : reader.read());
+      if (done) {
+        break;
+      }
+      out +=
+        typeof value === 'string'
+          ? value
+          : decoder.decode(value, { stream: true });
+    }
+    out += decoder.decode();
+    return out;
+  }
+  if (typeof anyStream.on === 'function') {
+    return await new Promise<string>((resolve, reject) => {
+      const decoder = new TextDecoder();
+      let out = '';
+      anyStream.on('data', (chunk: unknown) => {
+        out +=
+          typeof chunk === 'string'
+            ? chunk
+            : decoder.decode(chunk as ArrayBufferView, { stream: true });
+      });
+      anyStream.on('end', () => {
+        out += decoder.decode();
+        resolve(out);
+      });
+      anyStream.on('error', reject);
+    });
+  }
+  return String(stream);
 }
 
 export async function fetchAPI<ResultType>(
@@ -117,8 +212,8 @@ export async function fetchAPI<ResultType>(
     // which is what the axios `fetch` adapter relies on.
     adapter: options.isStreaming ? 'fetch' : undefined,
     ...options,
-  }).catch((error: AxiosResponse) => {
-    throw handleError(error);
+  }).catch(async (error: unknown) => {
+    throw await handleError(error);
   });
 
   return {
@@ -129,40 +224,102 @@ export async function fetchAPI<ResultType>(
           ? stream[Symbol.asyncIterator]()
           : stream.getReader();
         const decoder = new TextDecoder();
-        const fieldValues: Record<string, string> = {};
+        let fieldValues: Record<string, string> = {};
+        let dataLines: string[] = [];
         let buffer = '';
+
+        const flushEvent = (): Record<string, string> | null => {
+          if (Object.keys(fieldValues).length === 0 && dataLines.length === 0) {
+            return null;
+          }
+          const eventData: Record<string, string> = { ...fieldValues };
+          if (dataLines.length > 0) {
+            eventData.data = dataLines.join('\n');
+          }
+          fieldValues = {};
+          dataLines = [];
+          return eventData;
+        };
+
+        const feedLine = (
+          rawLine: string,
+          emit: (ev: Record<string, string>) => void,
+        ): void => {
+          const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+          if (line === '') {
+            const ev = flushEvent();
+            if (ev) {
+              emit(ev);
+            }
+            return;
+          }
+          if (line.startsWith(':')) {
+            return;
+          }
+          const index = line.indexOf(':');
+          if (index === -1) {
+            return;
+          }
+          const field = line.substring(0, index).trim();
+          const content = line.substring(index + 1).trim();
+          if (field === 'data') {
+            if (dataLines.length > 0 && (fieldValues.event || fieldValues.id)) {
+              const prev = flushEvent();
+              if (prev) {
+                emit(prev);
+              }
+            }
+            dataLines.push(content);
+          } else {
+            if (fieldValues[field]) {
+              const prev = flushEvent();
+              if (prev) {
+                emit(prev);
+              }
+            }
+            fieldValues[field] = content;
+          }
+        };
+
         while (true) {
           const { done, value } = await (reader.next
             ? reader.next()
             : reader.read());
           if (done) {
-            if (buffer) {
-              // If the stream ends without a newline, it means an error occurred
-              fieldValues.event = 'error';
-              fieldValues.data = buffer;
-              yield fieldValues as ResultType;
+            const tail = buffer;
+            buffer = '';
+            const isSseFieldLine = /^(data|event|id)\s*:|^:/.test(tail);
+            const ready: Record<string, string>[] = [];
+            if (tail && isSseFieldLine) {
+              feedLine(tail, ev => ready.push(ev));
+            }
+            const flushed = flushEvent();
+            if (flushed) {
+              ready.push(flushed);
+            }
+            if (ready.length > 0) {
+              for (const ev of ready) {
+                yield ev as ResultType;
+              }
+            } else if (tail && tail.trim() !== '') {
+              // If the stream ends with non-SSE data, surface it as an error event
+              yield { event: 'error', data: tail } as ResultType;
             }
             break;
           }
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
-          for (let i = 0; i < lines.length - 1; i++) {
-            const line = lines[i];
-
-            const index = line.indexOf(':');
-            if (index !== -1) {
-              const field = line.substring(0, index).trim();
-              const content = line.substring(index + 1).trim();
-              fieldValues[field] = content;
-              if (field === 'data') {
-                yield fieldValues as ResultType;
-              }
-            }
+          buffer = lines.pop() ?? ''; // Keep the last incomplete line in the buffer
+          const ready: Record<string, string>[] = [];
+          for (const line of lines) {
+            feedLine(line, ev => ready.push(ev));
           }
-          buffer = lines[lines.length - 1]; // Keep the last incomplete line in the buffer
+          for (const ev of ready) {
+            yield ev as ResultType;
+          }
         }
       } catch (error) {
-        handleError(error);
+        throw await handleError(error);
       }
     },
     json: () => response.data as ResultType,

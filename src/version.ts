@@ -3,7 +3,7 @@ import os from 'os';
 /**
  * SDK version, kept in sync with `package.json` by `test/version.spec.ts`.
  */
-export const SDK_VERSION = '2.0.0';
+export const SDK_VERSION = '1.0.0';
 
 const getEnv = () => {
   const nodeVersion = process.version.slice(1); // Remove 'v' prefix

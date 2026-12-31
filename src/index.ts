@@ -10,3 +10,4 @@ export { type ClientOptions, type RequestOptions, type GetToken } from './core';
 export * from './resources/index';
 export * from './fetcher';
 export * from './error';
+export { SDK_VERSION } from './version';

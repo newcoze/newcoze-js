@@ -137,16 +137,19 @@ describe('Workflows', () => {
     expect(cleared.id).toBe('s2');
   });
 
-  it('gracefully handles non-JSON SSE error data in chat and workflow streams', async () => {
+  it('gracefully handles non-JSON SSE error data when raiseOnError is false', async () => {
     async function* mockChatErrStream() {
       yield { event: ChatEventType.ERROR, data: 'plain text error' };
     }
     vi.spyOn(client, 'post').mockResolvedValueOnce(mockChatErrStream());
     const chatEvents = [];
-    for await (const ev of client.workflows.chat.stream({
-      workflow_id: 'wf-2',
-      message: 'hello',
-    })) {
+    for await (const ev of client.workflows.chat.stream(
+      {
+        workflow_id: 'wf-2',
+        message: 'hello',
+      },
+      { raiseOnError: false },
+    )) {
       chatEvents.push(ev);
     }
     expect(chatEvents).toEqual([
@@ -158,7 +161,10 @@ describe('Workflows', () => {
     }
     vi.spyOn(client, 'post').mockResolvedValueOnce(mockRunErrStream());
     const runEvents = [];
-    for await (const ev of client.workflows.runs.stream({ workflow_id: 'wf-1' })) {
+    for await (const ev of client.workflows.runs.stream(
+      { workflow_id: 'wf-1' },
+      { raiseOnError: false },
+    )) {
       runEvents.push(ev);
     }
     expect(runEvents[0].event).toBe(WorkflowEventType.ERROR);

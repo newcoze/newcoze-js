@@ -1,7 +1,13 @@
 import axios from 'axios';
 
 import { fetchAPI } from '../src/fetcher';
-import { TimeoutError, APIUserAbortError, NewcozeError } from '../src/error';
+import {
+  TimeoutError,
+  APIUserAbortError,
+  NewcozeError,
+  AuthenticationError,
+  PermissionDeniedError,
+} from '../src/error';
 
 vi.mock('axios');
 
@@ -54,9 +60,121 @@ describe('fetchAPI', () => {
       }),
     );
     expect(chunks).toEqual([
-      { data: '{"chunk": 2}' },
+      { data: '{"chunk": 1}' },
       { data: '{"chunk": 2}' },
     ]);
+  });
+
+  it('should not leak SSE fields across events and respect event after data', async () => {
+    const mockStream = {
+      [Symbol.asyncIterator]: vi.fn().mockImplementation(function* () {
+        yield new TextEncoder().encode(
+          'id: 10\nevent: Message\ndata: {"a":1}\n\n',
+        );
+        yield new TextEncoder().encode('data: {"b":2}\n\n');
+        yield new TextEncoder().encode('data: {"c":3}\nevent: Done\n\n');
+      }),
+    };
+    mockedAxios.mockResolvedValue({ data: mockStream });
+
+    const result = await fetchAPI('https://api.example.com/stream', {
+      isStreaming: true,
+    });
+    const chunks = [];
+    for await (const chunk of result.stream()) {
+      chunks.push(chunk);
+    }
+
+    expect(chunks).toEqual([
+      { id: '10', event: 'Message', data: '{"a":1}' },
+      { data: '{"b":2}' },
+      { event: 'Done', data: '{"c":3}' },
+    ]);
+  });
+
+  it('should parse JSON body of non-2xx streaming responses into error code/msg/logid', async () => {
+    const bodyStream = {
+      async *[Symbol.asyncIterator]() {
+        yield new TextEncoder().encode('{"code":4100,');
+        yield new TextEncoder().encode(
+          '"msg":"invalid api key","detail":{"logid":"log-401"}}',
+        );
+      },
+    };
+    mockedAxios.mockRejectedValue({
+      isAxiosError: true,
+      code: 'ERR_BAD_REQUEST',
+      message: 'Request failed with status code 401',
+      response: {
+        status: 401,
+        data: bodyStream,
+        headers: { 'x-log-id': 'log-401' },
+      },
+    });
+
+    try {
+      await fetchAPI('https://api.example.com/stream_run', { isStreaming: true });
+      throw new Error('should have thrown');
+    } catch (err) {
+      expect(err).toBeInstanceOf(AuthenticationError);
+      const e = err as AuthenticationError;
+      expect(e.status).toBe(401);
+      expect(e.code).toBe(4100);
+      expect(e.msg).toBe('invalid api key');
+      expect(e.logid).toBe('log-401');
+      expect(e.message).toContain('invalid api key');
+    }
+
+    const bodyStream403 = {
+      async *[Symbol.asyncIterator]() {
+        yield new TextEncoder().encode(
+          '{"code":403,"msg":"insufficient scope","detail":{"logid":"log-403"}}',
+        );
+      },
+    };
+    mockedAxios.mockRejectedValueOnce({
+      isAxiosError: true,
+      code: 'ERR_BAD_REQUEST',
+      message: 'Request failed with status code 403',
+      response: { status: 403, data: bodyStream403, headers: {} },
+    });
+
+    await expect(
+      fetchAPI('https://api.example.com/stream_run', { isStreaming: true }),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+
+  it('should rethrow stream iteration errors instead of swallowing them', async () => {
+    const mockStream = {
+      [Symbol.asyncIterator]: () => {
+        let step = 0;
+        return {
+          next: async () => {
+            step += 1;
+            if (step === 1) {
+              return {
+                done: false,
+                value: new TextEncoder().encode('data: {"ok":1}\n\n'),
+              };
+            }
+            throw new NewcozeError('stream broken');
+          },
+        };
+      },
+    };
+    mockedAxios.mockResolvedValue({ data: mockStream });
+
+    const result = await fetchAPI('https://api.example.com/stream', {
+      isStreaming: true,
+    });
+    const consume = async () => {
+      const out = [];
+      for await (const chunk of result.stream()) {
+        out.push(chunk);
+      }
+      return out;
+    };
+    await expect(consume()).rejects.toThrow('stream broken');
   });
 
   it('should handle timeout errors', async () => {

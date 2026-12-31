@@ -1,7 +1,72 @@
 import { APIResource } from '../../resource';
 import { type InterruptData, type Usage } from '../../types';
-import { NewcozeError } from '../../../error';
+import { APIError, NewcozeError } from '../../../error';
 import { type RequestOptions } from '../../../core';
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function buildWorkflowErrorEvent(message: {
+  id?: string | number;
+  data: string;
+}): WorkflowEvent {
+  try {
+    return new WorkflowEvent(
+      Number(message.id ?? 0) || 0,
+      WorkflowEventType.ERROR,
+      JSON.parse(message.data),
+    );
+  } catch {
+    return new WorkflowEvent(
+      Number(message.id ?? 0) || 0,
+      WorkflowEventType.ERROR,
+      {
+        error_code: 0,
+        error_message: message.data,
+      },
+    );
+  }
+}
+
+function buildWorkflowStreamError(
+  message: { data: string },
+  fallbackLogid?: string,
+): APIError {
+  let parsed: Record<string, unknown> | undefined;
+  try {
+    const v: unknown = JSON.parse(message.data);
+    if (isRecord(v)) {
+      parsed = v;
+    }
+  } catch {
+    // keep non-JSON raw data as message
+  }
+  const rawCode = parsed?.error_code ?? parsed?.code;
+  const numericCode =
+    typeof rawCode === 'number'
+      ? rawCode
+      : rawCode !== undefined && rawCode !== null && rawCode !== ''
+        ? Number(rawCode)
+        : 0;
+  const msg =
+    (typeof parsed?.error_message === 'string' && parsed.error_message) ||
+    (typeof parsed?.msg === 'string' && parsed.msg) ||
+    (typeof parsed?.message === 'string' && parsed.message) ||
+    message.data ||
+    'workflow stream error';
+  const detailLogid =
+    parsed?.logid ||
+    (isRecord(parsed?.detail) ? parsed?.detail?.logid : undefined) ||
+    fallbackLogid;
+  const errBody = {
+    code: Number.isFinite(numericCode) ? numericCode : 0,
+    msg,
+    detail: detailLogid ? { logid: String(detailLogid) } : undefined,
+    debug_url: typeof parsed?.debug_url === 'string' ? parsed.debug_url : undefined,
+  } as unknown as ConstructorParameters<typeof APIError>[1];
+  return APIError.generate(200, errBody, msg, undefined);
+}
 
 export class Runs extends APIResource {
   /**
@@ -25,32 +90,31 @@ export class Runs extends APIResource {
     options?: RequestOptions,
   ) {
     const apiUrl = '/v1/workflows/stream_run';
+    const raiseOnError = options?.raiseOnError !== false;
     const result = await this._client.post<
       RunWorkflowReq,
       AsyncGenerator<{ id: string; event: WorkflowEventType; data: string }>
     >(apiUrl, params, true, options);
+    const fallbackLogid = (result as unknown as { logid?: string })?.logid;
 
     for await (const message of result) {
+      if (
+        message.event === WorkflowEventType.ERROR ||
+        String(message.event).toLowerCase() === 'error'
+      ) {
+        if (raiseOnError) {
+          throw buildWorkflowStreamError(message, fallbackLogid);
+        }
+        yield buildWorkflowErrorEvent(message);
+        continue;
+      }
       try {
         if (message.event === WorkflowEventType.DONE) {
           const parsed = message.data ? JSON.parse(message.data) : undefined;
-          yield new WorkflowEvent(Number(message.id), WorkflowEventType.DONE, parsed);
-        } else if (message.event === WorkflowEventType.ERROR) {
-          try {
-            yield new WorkflowEvent(
-              Number(message.id),
-              message.event,
-              JSON.parse(message.data),
-            );
-          } catch {
-            yield new WorkflowEvent(Number(message.id), message.event, {
-              error_code: 0,
-              error_message: message.data,
-            });
-          }
+          yield new WorkflowEvent(Number(message.id ?? 0), WorkflowEventType.DONE, parsed);
         } else {
           yield new WorkflowEvent(
-            Number(message.id),
+            Number(message.id ?? 0),
             message.event,
             JSON.parse(message.data),
           );
@@ -81,32 +145,31 @@ export class Runs extends APIResource {
    */
   async *streamResume(params: ResumeWorkflowReq, options?: RequestOptions) {
     const apiUrl = '/v1/workflows/stream_resume';
+    const raiseOnError = options?.raiseOnError !== false;
     const result = await this._client.post<
       ResumeWorkflowReq,
       AsyncGenerator<{ id: string; event: WorkflowEventType; data: string }>
     >(apiUrl, params, true, options);
+    const fallbackLogid = (result as unknown as { logid?: string })?.logid;
 
     for await (const message of result) {
+      if (
+        message.event === WorkflowEventType.ERROR ||
+        String(message.event).toLowerCase() === 'error'
+      ) {
+        if (raiseOnError) {
+          throw buildWorkflowStreamError(message, fallbackLogid);
+        }
+        yield buildWorkflowErrorEvent(message);
+        continue;
+      }
       try {
         if (message.event === WorkflowEventType.DONE) {
           const parsed = message.data ? JSON.parse(message.data) : undefined;
-          yield new WorkflowEvent(Number(message.id), WorkflowEventType.DONE, parsed);
-        } else if (message.event === WorkflowEventType.ERROR) {
-          try {
-            yield new WorkflowEvent(
-              Number(message.id),
-              message.event,
-              JSON.parse(message.data),
-            );
-          } catch {
-            yield new WorkflowEvent(Number(message.id), message.event, {
-              error_code: 0,
-              error_message: message.data,
-            });
-          }
+          yield new WorkflowEvent(Number(message.id ?? 0), WorkflowEventType.DONE, parsed);
         } else {
           yield new WorkflowEvent(
-            Number(message.id),
+            Number(message.id ?? 0),
             message.event,
             JSON.parse(message.data),
           );

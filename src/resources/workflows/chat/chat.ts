@@ -5,8 +5,48 @@ import {
   normalizeChatInputMessage,
   type StreamChatData,
 } from '../../types';
-import { NewcozeError } from '../../../error';
+import { APIError, NewcozeError } from '../../../error';
 import { type RequestOptions } from '../../../core';
+
+function buildChatStreamError(
+  message: { data: string },
+  fallbackLogid?: string,
+): APIError {
+  let parsed: Record<string, unknown> | undefined;
+  try {
+    const v: unknown = JSON.parse(message.data);
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      parsed = v as Record<string, unknown>;
+    }
+  } catch {
+    // keep raw text as message
+  }
+  const rawCode = parsed?.code ?? parsed?.error_code;
+  const numericCode =
+    typeof rawCode === 'number'
+      ? rawCode
+      : rawCode !== undefined && rawCode !== null && rawCode !== ''
+        ? Number(rawCode)
+        : 0;
+  const msg =
+    (typeof parsed?.msg === 'string' && parsed.msg) ||
+    (typeof parsed?.error_message === 'string' && parsed.error_message) ||
+    (typeof parsed?.message === 'string' && parsed.message) ||
+    message.data ||
+    'chat stream error';
+  const detail =
+    parsed?.detail && typeof parsed.detail === 'object'
+      ? (parsed.detail as Record<string, unknown>)
+      : undefined;
+  const detailLogid = parsed?.logid || detail?.logid || fallbackLogid;
+  const errBody = {
+    code: Number.isFinite(numericCode) ? numericCode : 0,
+    msg,
+    detail: detailLogid ? { logid: String(detailLogid) } : undefined,
+    debug_url: typeof parsed?.debug_url === 'string' ? parsed.debug_url : undefined,
+  } as unknown as ConstructorParameters<typeof APIError>[1];
+  return APIError.generate(200, errBody, msg, undefined);
+}
 
 export class WorkflowChat extends APIResource {
   /**
@@ -17,6 +57,7 @@ export class WorkflowChat extends APIResource {
     options?: RequestOptions,
   ): AsyncIterable<StreamChatData> {
     const apiUrl = '/v1/workflows/chat';
+    const raiseOnError = options?.raiseOnError !== false;
     const payload = {
       ...params,
       message: normalizeChatInputMessage(params.message),
@@ -26,9 +67,28 @@ export class WorkflowChat extends APIResource {
       unknown,
       AsyncGenerator<{ event: ChatEventType; data: string }>
     >(apiUrl, payload, true, options);
+    const fallbackLogid = (result as unknown as { logid?: string })?.logid;
 
     for await (const message of result) {
-      if (message.event === ChatEventType.DONE) {
+      if (
+        message.event === ChatEventType.ERROR ||
+        String(message.event).toLowerCase() === 'error'
+      ) {
+        if (raiseOnError) {
+          throw buildChatStreamError(message, fallbackLogid);
+        }
+        try {
+          yield {
+            event: ChatEventType.ERROR,
+            data: JSON.parse(message.data),
+          };
+        } catch {
+          yield {
+            event: ChatEventType.ERROR,
+            data: { code: 0, msg: message.data },
+          };
+        }
+      } else if (message.event === ChatEventType.DONE) {
         let data: { debug_url?: string } | '[DONE]' = '[DONE]';
         if (message.data && message.data !== '[DONE]' && message.data !== '"[DONE]"') {
           try {
@@ -38,27 +98,15 @@ export class WorkflowChat extends APIResource {
           }
         }
         yield {
-          event: message.event,
+          event: ChatEventType.DONE,
           data,
         };
-      } else if (message.event === ChatEventType.ERROR) {
-        try {
-          yield {
-            event: message.event,
-            data: JSON.parse(message.data),
-          };
-        } catch {
-          yield {
-            event: message.event,
-            data: { code: 0, msg: message.data },
-          };
-        }
       } else {
         try {
           yield {
             event: message.event,
             data: JSON.parse(message.data),
-          };
+          } as StreamChatData;
         } catch {
           throw new NewcozeError(
             `Could not parse message into JSON:${message.data}`,

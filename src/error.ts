@@ -3,6 +3,31 @@ import { type AxiosResponseHeaders } from 'axios';
 
 export class NewcozeError extends Error {}
 
+function getHeaderValue(
+  headers: AxiosResponseHeaders | undefined,
+  name: string,
+): string | undefined {
+  if (!headers) {
+    return undefined;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const h = headers as any;
+  if (typeof h.get === 'function') {
+    const v = h.get(name);
+    if (v !== undefined && v !== null && v !== '') {
+      return String(v);
+    }
+  }
+  const lower = name.toLowerCase();
+  if (h[lower] !== undefined && h[lower] !== null && h[lower] !== '') {
+    return String(h[lower]);
+  }
+  if (h[name] !== undefined && h[name] !== null && h[name] !== '') {
+    return String(h[name]);
+  }
+  return undefined;
+}
+
 export class APIError extends NewcozeError {
   readonly status: number | undefined;
   readonly headers: AxiosResponseHeaders | undefined;
@@ -11,6 +36,7 @@ export class APIError extends NewcozeError {
   readonly msg: string | null | undefined;
   readonly detail: string | null | undefined;
   readonly logid: string | null | undefined;
+  readonly debug_url: string | undefined;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly rawError: any;
 
@@ -23,11 +49,14 @@ export class APIError extends NewcozeError {
     super(`${APIError.makeMessage(status, error, message, headers)}`);
     this.status = status;
     this.headers = headers;
-    this.logid = error?.detail?.logid || headers?.['x-log-id'];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    this.logid = error?.detail?.logid || (error as any)?.logid || getHeaderValue(headers, 'x-log-id');
 
     this.code = error?.code;
     this.msg = error?.msg;
     this.detail = error?.detail?.detail;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    this.debug_url = (error as any)?.debug_url;
     this.rawError = error;
   }
 
@@ -52,12 +81,24 @@ export class APIError extends NewcozeError {
       if (detail?.detail && msg !== detail.detail) {
         list.push(`detail: ${detail.detail}`);
       }
-      const logId = detail?.logid || headers?.['x-log-id'];
+      const logId = detail?.logid || getHeaderValue(headers, 'x-log-id');
       if (logId) {
         list.push(`logid: ${logId}`);
       }
+      if (list.length === 0 && message) {
+        list.push(message);
+      }
 
-      return list.join(', ');
+      const joined = list.join(', ');
+      if (joined) {
+        return joined;
+      }
+      if (message) {
+        return message;
+      }
+      if (status) {
+        return `http status code: ${status}`;
+      }
     }
 
     if (status) {
@@ -115,15 +156,12 @@ export class APIError extends NewcozeError {
 }
 
 export class APIConnectionError extends APIError {
-  override readonly status: undefined = undefined;
-
   constructor({ message }: { message?: string; cause?: Error | undefined }) {
     super(undefined, undefined, message || 'Connection error.', undefined);
   }
 }
 export class APIUserAbortError extends APIError {
   override readonly name = 'UserAbortError';
-  override readonly status: undefined = undefined;
 
   constructor(message?: string) {
     super(undefined, undefined, message || 'Request was aborted.', undefined);
@@ -132,42 +170,34 @@ export class APIUserAbortError extends APIError {
 
 export class BadRequestError extends APIError {
   override readonly name = 'BadRequestError';
-  override readonly status = 400 as const;
 }
 
 export class AuthenticationError extends APIError {
   override readonly name = 'AuthenticationError';
-  override readonly status = 401 as const;
 }
 
 export class PermissionDeniedError extends APIError {
   override readonly name = 'PermissionDeniedError';
-  override readonly status = 403 as const;
 }
 
 export class NotFoundError extends APIError {
   override readonly name = 'NotFoundError';
-  override readonly status = 404 as const;
 }
 
 export class TimeoutError extends APIError {
   override readonly name = 'TimeoutError';
-  override readonly status = 408 as const;
 }
 
 export class RateLimitError extends APIError {
   override readonly name = 'RateLimitError';
-  override readonly status = 429 as const;
 }
 
 export class InternalServerError extends APIError {
   override readonly name = 'InternalServerError';
-  override readonly status = 500 as const;
 }
 
 export class GatewayError extends APIError {
   override readonly name = 'GatewayError';
-  override readonly status = 502 as const;
 }
 
 export const castToError = (err: unknown): Error => {

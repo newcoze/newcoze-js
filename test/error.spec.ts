@@ -184,6 +184,21 @@ describe('APIError.generate', () => {
     expect(error).toBeInstanceOf(APIError);
     expect(error.status).toBe(418);
   });
+
+  it('should keep real HTTP status on subclass errors (no hardcoded status)', () => {
+    const err = APIError.generate(
+      200,
+      { code: 4000, msg: 'wrapped bad request' },
+      undefined,
+      undefined,
+    );
+    expect(err).toBeInstanceOf(BadRequestError);
+    expect(err.status).toBe(200);
+    expect(err.code).toBe(4000);
+
+    const direct = new BadRequestError(409, undefined, 'conflict', undefined);
+    expect(direct.status).toBe(409);
+  });
 });
 
 describe('castToError', () => {
