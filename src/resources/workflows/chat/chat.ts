@@ -75,14 +75,26 @@ export class WorkflowChat extends APIResource {
         String(message.event).toLowerCase() === 'error'
       ) {
         if (raiseOnError) {
-          throw buildChatStreamError(message, fallbackLogid);
+          const err = buildChatStreamError(message, fallbackLogid);
+          const onApiError =
+            options?.onApiError || this._client.getConfig()?.onApiError;
+          if (onApiError) {
+            onApiError(err);
+          }
+          throw err;
         }
+        let parsed: unknown;
         try {
+          parsed = JSON.parse(message.data);
+        } catch {
+          parsed = undefined;
+        }
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           yield {
             event: ChatEventType.ERROR,
-            data: JSON.parse(message.data),
+            data: parsed as { code: number; msg: string },
           };
-        } catch {
+        } else {
           yield {
             event: ChatEventType.ERROR,
             data: { code: 0, msg: message.data },

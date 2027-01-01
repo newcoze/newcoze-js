@@ -305,4 +305,80 @@ describe('fetchAPI', () => {
       configurable: true,
     });
   });
+
+  it('should concatenate multi-line data: fields within one SSE event', async () => {
+    const mockStream = {
+      [Symbol.asyncIterator]: vi.fn().mockImplementation(function* () {
+        yield new TextEncoder().encode(
+          'id: 1\nevent: Message\ndata: line1\ndata: line2\ndata: line3\n\n',
+        );
+      }),
+    };
+    mockedAxios.mockResolvedValue({ data: mockStream });
+
+    const result = await fetchAPI('https://api.example.com/stream', {
+      isStreaming: true,
+    });
+    const chunks = [];
+    for await (const chunk of result.stream()) {
+      chunks.push(chunk);
+    }
+
+    expect(chunks).toEqual([
+      { id: '1', event: 'Message', data: 'line1\nline2\nline3' },
+    ]);
+  });
+
+  it('should handle string chunks and flush UTF-8 decoder on EOF', async () => {
+    const mockStream = {
+      [Symbol.asyncIterator]: vi.fn().mockImplementation(function* () {
+        yield 'event: Message\n';
+        yield 'data: {"text":"hello"}\n\n';
+      }),
+    };
+    mockedAxios.mockResolvedValue({ data: mockStream });
+
+    const result = await fetchAPI('https://api.example.com/stream', {
+      isStreaming: true,
+    });
+    const chunks = [];
+    for await (const chunk of result.stream()) {
+      chunks.push(chunk);
+    }
+    expect(chunks).toEqual([{ event: 'Message', data: '{"text":"hello"}' }]);
+  });
+
+  it('should coerce numeric string code and fallback to HTTP status on non-2xx code=0', async () => {
+    mockedAxios.mockRejectedValueOnce({
+      isAxiosError: true,
+      code: 'ERR_BAD_REQUEST',
+      message: 'Request failed with status code 400',
+      response: {
+        status: 400,
+        data: { code: '720702001', msg: 'string code error' },
+        headers: {},
+      },
+    });
+    await expect(fetchAPI('https://api.example.com/data')).rejects.toMatchObject({
+      status: 400,
+      code: 720702001,
+      msg: 'string code error',
+    });
+
+    mockedAxios.mockRejectedValueOnce({
+      isAxiosError: true,
+      code: 'ERR_BAD_RESPONSE',
+      message: 'Request failed with status code 502',
+      response: {
+        status: 502,
+        data: { code: 0, msg: 'bad gateway' },
+        headers: {},
+      },
+    });
+    await expect(fetchAPI('https://api.example.com/data')).rejects.toMatchObject({
+      status: 502,
+      code: 502,
+      msg: 'bad gateway',
+    });
+  });
 });

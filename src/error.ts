@@ -3,8 +3,8 @@ import { type AxiosResponseHeaders } from 'axios';
 
 export class NewcozeError extends Error {}
 
-function getHeaderValue(
-  headers: AxiosResponseHeaders | undefined,
+export function getHeaderValue(
+  headers: AxiosResponseHeaders | Record<string, unknown> | undefined,
   name: string,
 ): string | undefined {
   if (!headers) {
@@ -24,6 +24,16 @@ function getHeaderValue(
   }
   if (h[name] !== undefined && h[name] !== null && h[name] !== '') {
     return String(h[name]);
+  }
+  if (typeof h === 'object') {
+    for (const key of Object.keys(h)) {
+      if (key.toLowerCase() === lower) {
+        const v = h[key];
+        if (v !== undefined && v !== null && v !== '') {
+          return String(v);
+        }
+      }
+    }
   }
   return undefined;
 }
@@ -81,7 +91,8 @@ export class APIError extends NewcozeError {
       if (detail?.detail && msg !== detail.detail) {
         list.push(`detail: ${detail.detail}`);
       }
-      const logId = detail?.logid || getHeaderValue(headers, 'x-log-id');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const logId = detail?.logid || (errorBody as any)?.logid || getHeaderValue(headers, 'x-log-id');
       if (logId) {
         list.push(`logid: ${logId}`);
       }

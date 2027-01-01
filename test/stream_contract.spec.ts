@@ -276,4 +276,128 @@ describe('stream contract integration (fetchAPI + core + resources)', () => {
     expect('raiseOnError' in cfg).toBe(false);
     expect(cfg.timeout).toBe(12345);
   });
+
+  it('invokes onApiError before throwing SSE stream APIError', async () => {
+    const onClientErr = vi.fn();
+    const onReqErr = vi.fn();
+    const wfSse =
+      'id: 1\nevent: Error\ndata: {"error_code":305000002,"error_message":"wf boom","logid":"top-log-1"}\n\n';
+    const fakeAxios = vi.fn().mockResolvedValue({
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream', 'X-Log-Id': 'hdr-lg' },
+      data: makeStreamBody(wfSse),
+    });
+    const client = new NewcozeAPI({
+      token: 'sk-good',
+      baseURL: 'https://api.newcoze.test',
+      axiosInstance: fakeAxios,
+      onApiError: onClientErr,
+    });
+
+    await expect(async () => {
+      for await (const _ of client.workflows.runs.stream(
+        { workflow_id: 'wf-1' },
+        { onApiError: onReqErr },
+      )) {
+        // consume
+      }
+    }).rejects.toThrow(APIError);
+    expect(onReqErr).toHaveBeenCalledTimes(1);
+    expect(onReqErr.mock.calls[0][0].logid).toBe('top-log-1');
+    expect(onReqErr.mock.calls[0][0].message).toContain('top-log-1');
+
+    const chatSse = 'event: error\ndata: {"code":4000,"msg":"chat boom"}\n\n';
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream', 'X-Log-Id': 'hdr-chat' },
+      data: makeStreamBody(chatSse),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.chat.stream({
+        workflow_id: 'wf-c',
+        message: 'hi',
+      })) {
+        // consume
+      }
+    }).rejects.toThrow(APIError);
+    expect(onClientErr).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws APIError on non-2xx non-JSON responses and handles case-insensitive headers / empty string code', async () => {
+    const fakeAxios = vi.fn().mockResolvedValueOnce({
+      status: 502,
+      headers: { 'Content-Type': 'text/html', 'X-Log-Id': 'html-502' },
+      data: '<html>Bad Gateway</html>',
+    });
+    const client = new NewcozeAPI({
+      token: 'sk-good',
+      baseURL: 'https://api.newcoze.test',
+      axiosInstance: fakeAxios,
+    });
+
+    await expect(
+      client.workflows.runs.create({ workflow_id: 'wf-1' }),
+    ).rejects.toMatchObject({
+      status: 502,
+      logid: 'html-502',
+    });
+
+    // Empty string code on 200 OK should NOT be coerced to 0 / throw; on 400 it falls back to 400
+    fakeAxios.mockResolvedValueOnce({
+      status: 400,
+      headers: { 'Content-Type': 'APPLICATION/JSON; charset=utf-8' },
+      data: { code: '', msg: 'empty code bad request', logid: 'top-lg-400' },
+    });
+    await expect(
+      client.workflows.runs.create({ workflow_id: 'wf-1' }),
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 400,
+      msg: 'empty code bad request',
+      logid: 'top-lg-400',
+    });
+  });
+
+  it('guards non-numeric id and non-object error JSON when raiseOnError=false', async () => {
+    const wfSse =
+      'id: not-a-num\nevent: Error\ndata: 12345\n\n' +
+      'id: abc\nevent: Done\ndata: {}\n\n';
+    const fakeAxios = vi.fn().mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+      data: makeStreamBody(wfSse),
+    });
+    const client = new NewcozeAPI({
+      token: 'sk-good',
+      baseURL: 'https://api.newcoze.test',
+      axiosInstance: fakeAxios,
+    });
+    const wfEvs = [];
+    for await (const ev of client.workflows.runs.stream(
+      { workflow_id: 'wf-1' },
+      { raiseOnError: false },
+    )) {
+      wfEvs.push(ev);
+    }
+    expect(wfEvs[0].id).toBe(0);
+    expect(wfEvs[0].data).toEqual({ error_code: 0, error_message: '12345' });
+    expect(wfEvs[1].id).toBe(0);
+
+    const chatSse = 'event: error\ndata: "plain string"\n\n';
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+      data: makeStreamBody(chatSse),
+    });
+    const chatEvs = [];
+    for await (const ev of client.workflows.chat.stream(
+      { workflow_id: 'wf-c', message: 'hi' },
+      { raiseOnError: false },
+    )) {
+      chatEvs.push(ev);
+    }
+    expect(chatEvs).toEqual([
+      { event: 'error', data: { code: 0, msg: '"plain string"' } },
+    ]);
+  });
 });

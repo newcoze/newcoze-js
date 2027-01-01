@@ -12,7 +12,7 @@ import {
 } from './version';
 import { isBrowser, isApiKey, mergeConfig } from './utils';
 import { type FetchAPIOptions, fetchAPI, readStreamToString } from './fetcher';
-import { APIError, type ErrorRes } from './error';
+import { APIError, type ErrorRes, getHeaderValue } from './error';
 import * as Errors from './error';
 
 export type RequestOptions = Omit<
@@ -164,14 +164,11 @@ export class APIClient {
       this.debugLog(options?.debug, '--- response headers: ', response.headers);
 
       const responseHeaders = (response.headers ??
-        (response as unknown as Record<string, string>).header ??
-        {}) as Record<string, string>;
-      const contentType =
-        typeof (responseHeaders as { get?: (n: string) => unknown }).get === 'function'
-          ? String(
-              (responseHeaders as unknown as { get: (n: string) => unknown }).get('content-type') || '',
-            )
-          : responseHeaders['content-type'];
+        (response as unknown as Record<string, unknown>).header ??
+        {}) as AxiosResponseHeaders;
+      const contentType = (
+        getHeaderValue(responseHeaders, 'content-type') || ''
+      ).toLowerCase();
       const status = response.status ?? 200;
       const isNon2xx = status < 200 || status >= 300;
 
@@ -183,35 +180,41 @@ export class APIClient {
           // can be parsed.
           const raw = await readStreamToString(response.data);
           let result:
-            | ({ code?: number; msg?: string } & Record<string, unknown>)
+            | ({ code?: unknown; msg?: unknown; message?: unknown } & Record<string, unknown>)
             | undefined;
           try {
             result = JSON.parse(raw);
           } catch {
             result = undefined;
           }
-          if (result && typeof result === 'object') {
+          if (result && typeof result === 'object' && !Array.isArray(result)) {
             const { msg } = result;
             const rawCode = result.code;
-            const code =
+            const parsedCode =
               typeof rawCode === 'number'
                 ? rawCode
-                : rawCode !== undefined && rawCode !== null && rawCode !== ''
+                : typeof rawCode === 'string' && rawCode.trim() !== ''
                   ? Number(rawCode)
                   : undefined;
-            if (isNon2xx || (code !== 0 && code !== undefined)) {
+            const hasValidCode =
+              parsedCode !== undefined && Number.isFinite(parsedCode);
+            if (isNon2xx || (hasValidCode && parsedCode !== 0)) {
+              const finalCode =
+                hasValidCode && (!isNon2xx || parsedCode !== 0)
+                  ? parsedCode
+                  : status;
               const errBody: ErrorRes = {
                 ...(result as unknown as ErrorRes),
-                code: code !== undefined && !Number.isNaN(code) ? code : status,
+                code: finalCode,
                 msg:
-                  (msg as string | undefined) ??
+                  (typeof msg === 'string' ? msg : undefined) ??
                   (typeof result.message === 'string' ? result.message : raw),
               };
               throw APIError.generate(
                 status,
                 errBody,
                 errBody.msg || `HTTP ${status}`,
-                response.headers as AxiosResponseHeaders,
+                responseHeaders,
               );
             }
           }
@@ -220,7 +223,7 @@ export class APIClient {
               status,
               undefined,
               raw || `HTTP ${status}`,
-              response.headers as AxiosResponseHeaders,
+              responseHeaders,
             );
           }
           throw new Errors.NewcozeError(
@@ -228,49 +231,78 @@ export class APIClient {
           );
         }
         const streamGen = stream();
-        const rh = response.headers as unknown as Record<string, unknown> & {
-          get?: (name: string) => unknown;
-        };
-        const headerLogid =
-          typeof rh?.get === 'function' ? rh.get('x-log-id') : rh?.['x-log-id'];
+        const headerLogid = getHeaderValue(responseHeaders, 'x-log-id');
         if (headerLogid) {
-          (streamGen as unknown as Record<string, unknown>).logid = String(headerLogid);
+          (streamGen as unknown as Record<string, unknown>).logid = headerLogid;
         }
         return streamGen as Rsp;
       }
 
       if (contentType && contentType.includes('application/json')) {
-        const result = (await json()) as { code?: number; msg?: string } & Record<
-          string,
-          unknown
-        >;
-        const { msg } = result;
-        const rawCode = result.code;
-        const code =
-          typeof rawCode === 'number'
-            ? rawCode
-            : rawCode !== undefined && rawCode !== null
-              ? Number(rawCode)
-              : undefined;
-        if (isNon2xx || (code !== 0 && code !== undefined)) {
-          const errBody: ErrorRes = {
-            ...(result as unknown as ErrorRes),
-            code: code !== undefined && !Number.isNaN(code) ? code : status,
-            msg:
-              msg ??
-              (typeof result.message === 'string' ? result.message : ''),
-          };
+        const result = (await json()) as unknown;
+        if (result && typeof result === 'object' && !Array.isArray(result)) {
+          const rec = result as {
+            code?: unknown;
+            msg?: unknown;
+            message?: unknown;
+          } & Record<string, unknown>;
+          const rawCode = rec.code;
+          const parsedCode =
+            typeof rawCode === 'number'
+              ? rawCode
+              : typeof rawCode === 'string' && rawCode.trim() !== ''
+                ? Number(rawCode)
+                : undefined;
+          const hasValidCode =
+            parsedCode !== undefined && Number.isFinite(parsedCode);
+          if (isNon2xx || (hasValidCode && parsedCode !== 0)) {
+            const finalCode =
+              hasValidCode && (!isNon2xx || parsedCode !== 0)
+                ? parsedCode
+                : status;
+            const msg =
+              typeof rec.msg === 'string'
+                ? rec.msg
+                : typeof rec.message === 'string'
+                  ? rec.message
+                  : '';
+            const errBody: ErrorRes = {
+              ...(rec as unknown as ErrorRes),
+              code: finalCode,
+              msg,
+            };
+            throw APIError.generate(
+              status,
+              errBody,
+              msg || `HTTP ${status}`,
+              responseHeaders,
+            );
+          }
+        } else if (isNon2xx) {
           throw APIError.generate(
             status,
-            errBody,
-            msg || `HTTP ${status}`,
-            response.headers as AxiosResponseHeaders,
+            undefined,
+            typeof result === 'string' && result ? result : `HTTP ${status}`,
+            responseHeaders,
           );
         }
 
         return result as Rsp;
       } else {
-        return (await response.data) as Rsp;
+        const data = await response.data;
+        if (isNon2xx) {
+          const errMsg =
+            typeof data === 'string' && data.trim()
+              ? data
+              : `HTTP ${status}`;
+          throw APIError.generate(
+            status,
+            undefined,
+            errMsg,
+            responseHeaders,
+          );
+        }
+        return data as Rsp;
       }
     } catch (error: unknown) {
       // Call the onApiError callback if provided

@@ -12,21 +12,25 @@ function buildWorkflowErrorEvent(message: {
   data: string;
 }): WorkflowEvent {
   try {
-    return new WorkflowEvent(
-      Number(message.id ?? 0) || 0,
-      WorkflowEventType.ERROR,
-      JSON.parse(message.data),
-    );
+    const parsed: unknown = JSON.parse(message.data);
+    if (isRecord(parsed)) {
+      return new WorkflowEvent(
+        Number(message.id ?? 0) || 0,
+        WorkflowEventType.ERROR,
+        parsed as unknown as WorkflowEventError,
+      );
+    }
   } catch {
-    return new WorkflowEvent(
-      Number(message.id ?? 0) || 0,
-      WorkflowEventType.ERROR,
-      {
-        error_code: 0,
-        error_message: message.data,
-      },
-    );
+    // fall through to wrapped error object
   }
+  return new WorkflowEvent(
+    Number(message.id ?? 0) || 0,
+    WorkflowEventType.ERROR,
+    {
+      error_code: 0,
+      error_message: message.data,
+    },
+  );
 }
 
 function buildWorkflowStreamError(
@@ -103,7 +107,13 @@ export class Runs extends APIResource {
         String(message.event).toLowerCase() === 'error'
       ) {
         if (raiseOnError) {
-          throw buildWorkflowStreamError(message, fallbackLogid);
+          const err = buildWorkflowStreamError(message, fallbackLogid);
+          const onApiError =
+            options?.onApiError || this._client.getConfig()?.onApiError;
+          if (onApiError) {
+            onApiError(err);
+          }
+          throw err;
         }
         yield buildWorkflowErrorEvent(message);
         continue;
@@ -111,10 +121,14 @@ export class Runs extends APIResource {
       try {
         if (message.event === WorkflowEventType.DONE) {
           const parsed = message.data ? JSON.parse(message.data) : undefined;
-          yield new WorkflowEvent(Number(message.id ?? 0), WorkflowEventType.DONE, parsed);
+          yield new WorkflowEvent(
+            Number(message.id ?? 0) || 0,
+            WorkflowEventType.DONE,
+            parsed,
+          );
         } else {
           yield new WorkflowEvent(
-            Number(message.id ?? 0),
+            Number(message.id ?? 0) || 0,
             message.event,
             JSON.parse(message.data),
           );
@@ -158,7 +172,13 @@ export class Runs extends APIResource {
         String(message.event).toLowerCase() === 'error'
       ) {
         if (raiseOnError) {
-          throw buildWorkflowStreamError(message, fallbackLogid);
+          const err = buildWorkflowStreamError(message, fallbackLogid);
+          const onApiError =
+            options?.onApiError || this._client.getConfig()?.onApiError;
+          if (onApiError) {
+            onApiError(err);
+          }
+          throw err;
         }
         yield buildWorkflowErrorEvent(message);
         continue;
@@ -166,10 +186,14 @@ export class Runs extends APIResource {
       try {
         if (message.event === WorkflowEventType.DONE) {
           const parsed = message.data ? JSON.parse(message.data) : undefined;
-          yield new WorkflowEvent(Number(message.id ?? 0), WorkflowEventType.DONE, parsed);
+          yield new WorkflowEvent(
+            Number(message.id ?? 0) || 0,
+            WorkflowEventType.DONE,
+            parsed,
+          );
         } else {
           yield new WorkflowEvent(
-            Number(message.id ?? 0),
+            Number(message.id ?? 0) || 0,
             message.event,
             JSON.parse(message.data),
           );

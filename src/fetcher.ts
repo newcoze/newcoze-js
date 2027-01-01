@@ -93,8 +93,18 @@ const handleError = async (error: any): Promise<NewcozeError> => {
 
       if (body && typeof body === 'object' && !Array.isArray(body)) {
         const errBody: any = { ...body };
-        if (errBody.code === undefined || errBody.code === null) {
+        const rawCode = errBody.code;
+        const num =
+          typeof rawCode === 'number'
+            ? rawCode
+            : typeof rawCode === 'string' && rawCode.trim() !== ''
+              ? Number(rawCode)
+              : NaN;
+        const isNon2xx = status < 200 || status >= 300;
+        if (!Number.isFinite(num) || (isNon2xx && num === 0)) {
           errBody.code = status;
+        } else {
+          errBody.code = num;
         }
         if (errBody.msg === undefined || errBody.msg === null) {
           if (typeof errBody.message === 'string') {
@@ -263,12 +273,6 @@ export async function fetchAPI<ResultType>(
           const field = line.substring(0, index).trim();
           const content = line.substring(index + 1).trim();
           if (field === 'data') {
-            if (dataLines.length > 0 && (fieldValues.event || fieldValues.id)) {
-              const prev = flushEvent();
-              if (prev) {
-                emit(prev);
-              }
-            }
             dataLines.push(content);
           } else {
             if (fieldValues[field]) {
@@ -286,10 +290,15 @@ export async function fetchAPI<ResultType>(
             ? reader.next()
             : reader.read());
           if (done) {
-            const tail = buffer;
+            buffer += decoder.decode();
+            const eofLines = buffer.split('\n');
+            const tail = eofLines.pop() ?? '';
             buffer = '';
-            const isSseFieldLine = /^(data|event|id)\s*:|^:/.test(tail);
             const ready: Record<string, string>[] = [];
+            for (const line of eofLines) {
+              feedLine(line, ev => ready.push(ev));
+            }
+            const isSseFieldLine = /^(data|event|id)\s*:|^:/.test(tail);
             if (tail && isSseFieldLine) {
               feedLine(tail, ev => ready.push(ev));
             }
@@ -307,7 +316,10 @@ export async function fetchAPI<ResultType>(
             }
             break;
           }
-          buffer += decoder.decode(value, { stream: true });
+          buffer +=
+            typeof value === 'string'
+              ? value
+              : decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
           buffer = lines.pop() ?? ''; // Keep the last incomplete line in the buffer
           const ready: Record<string, string>[] = [];
