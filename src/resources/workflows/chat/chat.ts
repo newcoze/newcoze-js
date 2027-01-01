@@ -104,11 +104,21 @@ export class WorkflowChat extends APIResource {
             const finalCode = normalizeChatErrorCode(
               rec.code ?? rec.error_code,
             );
+            const resolvedMsg =
+              (typeof rec.msg === 'string' && rec.msg) ||
+              (typeof rec.error_message === 'string' && rec.error_message) ||
+              (typeof rec.message === 'string' && rec.message) ||
+              '';
             yield {
               event: ChatEventType.ERROR,
               data: {
                 ...(rec as { code: number; msg: string }),
                 code: finalCode,
+                ...(resolvedMsg ? { msg: resolvedMsg } : {}),
+                ...('error_code' in rec ? { error_code: finalCode } : {}),
+                ...('error_message' in rec && resolvedMsg
+                  ? { error_message: resolvedMsg }
+                  : {}),
               },
             };
           } else {

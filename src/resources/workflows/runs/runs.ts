@@ -37,9 +37,17 @@ function buildWorkflowErrorEvent(
       const finalCode = normalizeStreamErrorCode(
         parsed.error_code ?? parsed.code,
       );
+      const resolvedMsg =
+        (typeof parsed.error_message === 'string' && parsed.error_message) ||
+        (typeof parsed.msg === 'string' && parsed.msg) ||
+        (typeof parsed.message === 'string' && parsed.message) ||
+        '';
       const errData: WorkflowEventError = {
         ...(parsed as unknown as WorkflowEventError),
         error_code: finalCode,
+        ...(resolvedMsg ? { error_message: resolvedMsg } : {}),
+        ...('code' in parsed ? { code: finalCode } : {}),
+        ...('msg' in parsed && resolvedMsg ? { msg: resolvedMsg } : {}),
         ...(resolvedLogid ? { logid: resolvedLogid } : {}),
       };
       return new WorkflowEvent(
