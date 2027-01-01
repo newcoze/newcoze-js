@@ -446,4 +446,173 @@ describe('stream contract integration (fetchAPI + core + resources)', () => {
       { event: 'error', data: { code: 0, msg: '"plain string"' } },
     ]);
   });
+
+  it('defaults SSE stream error code to -1 when code is missing or 0', async () => {
+    const fakeAxios = vi.fn();
+    const client = new NewcozeAPI({
+      token: 'sk-good',
+      baseURL: 'https://api.newcoze.test',
+      axiosInstance: fakeAxios,
+    });
+
+    // Workflow stream: missing error_code/code -> -1
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'x-log-id': 'wf-nocode' },
+      data: makeStreamBody(
+        'id: 1\nevent: Error\ndata: {"error_message":"missing code"}\n\n',
+      ),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.runs.stream({ workflow_id: 'wf-1' })) {
+        // consume
+      }
+    }).rejects.toMatchObject({ code: -1, msg: 'missing code', logid: 'wf-nocode' });
+
+    // Workflow streamResume: code=0 -> -1
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+      data: makeStreamBody(
+        'id: 1\nevent: Error\ndata: {"error_code":0,"error_message":"zero code"}\n\n',
+      ),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.runs.streamResume({
+        workflow_id: 'wf-1',
+        event_id: '1/2',
+        resume_data: 'ok',
+        interrupt_type: 2,
+      })) {
+        // consume
+      }
+    }).rejects.toMatchObject({ code: -1, msg: 'zero code' });
+
+    // Chat stream: missing code and code=0 -> -1
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'x-log-id': 'chat-nocode' },
+      data: makeStreamBody('event: error\ndata: {"msg":"chat missing code"}\n\n'),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.chat.stream({
+        workflow_id: 'wf-c',
+        message: 'hi',
+      })) {
+        // consume
+      }
+    }).rejects.toMatchObject({
+      code: -1,
+      msg: 'chat missing code',
+      logid: 'chat-nocode',
+    });
+
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+      data: makeStreamBody('event: error\ndata: {"code":0,"msg":"chat zero"}\n\n'),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.chat.stream({
+        workflow_id: 'wf-c',
+        message: 'hi',
+      })) {
+        // consume
+      }
+    }).rejects.toMatchObject({ code: -1, msg: 'chat zero' });
+  });
+
+  it('invokes onApiError on mid-stream abort/APIError across runs.stream, runs.streamResume, and chat.stream', async () => {
+    const makeAbortingStream = () => ({
+      async *[Symbol.asyncIterator]() {
+        yield new TextEncoder().encode(
+          'id: 1\nevent: Message\ndata: {"content":"partial"}\n\n',
+        );
+        throw { code: 'ERR_CANCELED', message: 'canceled by user' };
+      },
+    });
+
+    const onClientErr = vi.fn();
+    const fakeAxios = vi.fn();
+    const client = new NewcozeAPI({
+      token: 'sk-good',
+      baseURL: 'https://api.newcoze.test',
+      axiosInstance: fakeAxios,
+      onApiError: onClientErr,
+    });
+
+    // runs.stream mid-stream abort
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+      data: makeAbortingStream(),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.runs.stream({ workflow_id: 'wf-1' })) {
+        // consume
+      }
+    }).rejects.toThrow(APIError);
+    expect(onClientErr).toHaveBeenCalledTimes(1);
+
+    // runs.streamResume mid-stream abort
+    const onResumeErr = vi.fn();
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+      data: makeAbortingStream(),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.runs.streamResume(
+        {
+          workflow_id: 'wf-1',
+          event_id: '1/2',
+          resume_data: 'ok',
+          interrupt_type: 2,
+        },
+        { onApiError: onResumeErr },
+      )) {
+        // consume
+      }
+    }).rejects.toThrow(APIError);
+    expect(onResumeErr).toHaveBeenCalledTimes(1);
+
+    // runs.streamResume SSE Error event
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'x-log-id': 'resume-err-lg' },
+      data: makeStreamBody(
+        'id: 1\nevent: Error\ndata: {"error_code":305000002,"error_message":"resume boom"}\n\n',
+      ),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.runs.streamResume(
+        {
+          workflow_id: 'wf-1',
+          event_id: '1/2',
+          resume_data: 'ok',
+          interrupt_type: 2,
+        },
+        { onApiError: onResumeErr },
+      )) {
+        // consume
+      }
+    }).rejects.toMatchObject({ code: 305000002, logid: 'resume-err-lg' });
+    expect(onResumeErr).toHaveBeenCalledTimes(2);
+
+    // chat.stream mid-stream abort
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+      data: makeAbortingStream(),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.chat.stream({
+        workflow_id: 'wf-c',
+        message: 'hi',
+      })) {
+        // consume
+      }
+    }).rejects.toThrow(APIError);
+    expect(onClientErr).toHaveBeenCalledTimes(2);
+  });
 });

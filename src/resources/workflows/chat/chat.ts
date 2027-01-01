@@ -25,9 +25,11 @@ function buildChatStreamError(
   const numericCode =
     typeof rawCode === 'number'
       ? rawCode
-      : rawCode !== undefined && rawCode !== null && rawCode !== ''
+      : typeof rawCode === 'string' && rawCode.trim() !== ''
         ? Number(rawCode)
-        : 0;
+        : NaN;
+  const finalCode =
+    Number.isFinite(numericCode) && numericCode !== 0 ? numericCode : -1;
   const msg =
     (typeof parsed?.msg === 'string' && parsed.msg) ||
     (typeof parsed?.error_message === 'string' && parsed.error_message) ||
@@ -41,7 +43,7 @@ function buildChatStreamError(
   const parsedLogid = parsed?.logid || detail?.logid;
   const detailLogid = streamLogid || parsedLogid;
   const errBody = {
-    code: Number.isFinite(numericCode) ? numericCode : 0,
+    code: finalCode,
     msg,
     detail: detailLogid ? { logid: String(detailLogid) } : undefined,
     debug_url: typeof parsed?.debug_url === 'string' ? parsed.debug_url : undefined,
@@ -70,62 +72,67 @@ export class WorkflowChat extends APIResource {
     >(apiUrl, payload, true, options);
     const streamLogid = (result as unknown as { logid?: string })?.logid;
 
-    for await (const message of result) {
-      if (
-        message.event === ChatEventType.ERROR ||
-        String(message.event).toLowerCase() === 'error'
-      ) {
-        if (raiseOnError) {
-          const err = buildChatStreamError(message, streamLogid);
-          const onApiError =
-            options?.onApiError || this._client.getConfig()?.onApiError;
-          if (onApiError) {
-            onApiError(err);
+    try {
+      for await (const message of result) {
+        if (
+          message.event === ChatEventType.ERROR ||
+          String(message.event).toLowerCase() === 'error'
+        ) {
+          if (raiseOnError) {
+            throw buildChatStreamError(message, streamLogid);
           }
-          throw err;
-        }
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(message.data);
-        } catch {
-          parsed = undefined;
-        }
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(message.data);
+          } catch {
+            parsed = undefined;
+          }
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            yield {
+              event: ChatEventType.ERROR,
+              data: parsed as { code: number; msg: string },
+            };
+          } else {
+            yield {
+              event: ChatEventType.ERROR,
+              data: { code: 0, msg: message.data },
+            };
+          }
+        } else if (message.event === ChatEventType.DONE) {
+          let data: { debug_url?: string } | '[DONE]' = '[DONE]';
+          if (message.data && message.data !== '[DONE]' && message.data !== '"[DONE]"') {
+            try {
+              data = JSON.parse(message.data);
+            } catch {
+              data = '[DONE]';
+            }
+          }
           yield {
-            event: ChatEventType.ERROR,
-            data: parsed as { code: number; msg: string },
+            event: ChatEventType.DONE,
+            data,
           };
         } else {
-          yield {
-            event: ChatEventType.ERROR,
-            data: { code: 0, msg: message.data },
-          };
-        }
-      } else if (message.event === ChatEventType.DONE) {
-        let data: { debug_url?: string } | '[DONE]' = '[DONE]';
-        if (message.data && message.data !== '[DONE]' && message.data !== '"[DONE]"') {
           try {
-            data = JSON.parse(message.data);
+            yield {
+              event: message.event,
+              data: JSON.parse(message.data),
+            } as StreamChatData;
           } catch {
-            data = '[DONE]';
+            throw new NewcozeError(
+              `Could not parse message into JSON:${message.data}`,
+            );
           }
         }
-        yield {
-          event: ChatEventType.DONE,
-          data,
-        };
-      } else {
-        try {
-          yield {
-            event: message.event,
-            data: JSON.parse(message.data),
-          } as StreamChatData;
-        } catch {
-          throw new NewcozeError(
-            `Could not parse message into JSON:${message.data}`,
-          );
+      }
+    } catch (err) {
+      if (err instanceof APIError) {
+        const onApiError =
+          options?.onApiError || this._client.getConfig()?.onApiError;
+        if (onApiError) {
+          onApiError(err);
         }
       }
+      throw err;
     }
   }
 

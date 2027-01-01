@@ -62,9 +62,11 @@ function buildWorkflowStreamError(
   const numericCode =
     typeof rawCode === 'number'
       ? rawCode
-      : rawCode !== undefined && rawCode !== null && rawCode !== ''
+      : typeof rawCode === 'string' && rawCode.trim() !== ''
         ? Number(rawCode)
-        : 0;
+        : NaN;
+  const finalCode =
+    Number.isFinite(numericCode) && numericCode !== 0 ? numericCode : -1;
   const msg =
     (typeof parsed?.error_message === 'string' && parsed.error_message) ||
     (typeof parsed?.msg === 'string' && parsed.msg) ||
@@ -76,7 +78,7 @@ function buildWorkflowStreamError(
     (isRecord(parsed?.detail) ? parsed?.detail?.logid : undefined);
   const detailLogid = streamLogid || parsedLogid;
   const errBody = {
-    code: Number.isFinite(numericCode) ? numericCode : 0,
+    code: finalCode,
     msg,
     detail: detailLogid ? { logid: String(detailLogid) } : undefined,
     debug_url: typeof parsed?.debug_url === 'string' ? parsed.debug_url : undefined,
@@ -113,43 +115,48 @@ export class Runs extends APIResource {
     >(apiUrl, params, true, options);
     const streamLogid = (result as unknown as { logid?: string })?.logid;
 
-    for await (const message of result) {
-      if (
-        message.event === WorkflowEventType.ERROR ||
-        String(message.event).toLowerCase() === 'error'
-      ) {
-        if (raiseOnError) {
-          const err = buildWorkflowStreamError(message, streamLogid);
-          const onApiError =
-            options?.onApiError || this._client.getConfig()?.onApiError;
-          if (onApiError) {
-            onApiError(err);
+    try {
+      for await (const message of result) {
+        if (
+          message.event === WorkflowEventType.ERROR ||
+          String(message.event).toLowerCase() === 'error'
+        ) {
+          if (raiseOnError) {
+            throw buildWorkflowStreamError(message, streamLogid);
           }
-          throw err;
+          yield buildWorkflowErrorEvent(message, streamLogid);
+          continue;
         }
-        yield buildWorkflowErrorEvent(message, streamLogid);
-        continue;
-      }
-      try {
-        if (message.event === WorkflowEventType.DONE) {
-          const parsed = message.data ? JSON.parse(message.data) : undefined;
-          yield new WorkflowEvent(
-            Number(message.id ?? 0) || 0,
-            WorkflowEventType.DONE,
-            parsed,
-          );
-        } else {
-          yield new WorkflowEvent(
-            Number(message.id ?? 0) || 0,
-            message.event,
-            JSON.parse(message.data),
+        try {
+          if (message.event === WorkflowEventType.DONE) {
+            const parsed = message.data ? JSON.parse(message.data) : undefined;
+            yield new WorkflowEvent(
+              Number(message.id ?? 0) || 0,
+              WorkflowEventType.DONE,
+              parsed,
+            );
+          } else {
+            yield new WorkflowEvent(
+              Number(message.id ?? 0) || 0,
+              message.event,
+              JSON.parse(message.data),
+            );
+          }
+        } catch {
+          throw new NewcozeError(
+            `Could not parse message into JSON:${message.data}`,
           );
         }
-      } catch {
-        throw new NewcozeError(
-          `Could not parse message into JSON:${message.data}`,
-        );
       }
+    } catch (err) {
+      if (err instanceof APIError) {
+        const onApiError =
+          options?.onApiError || this._client.getConfig()?.onApiError;
+        if (onApiError) {
+          onApiError(err);
+        }
+      }
+      throw err;
     }
   }
 
@@ -178,43 +185,48 @@ export class Runs extends APIResource {
     >(apiUrl, params, true, options);
     const streamLogid = (result as unknown as { logid?: string })?.logid;
 
-    for await (const message of result) {
-      if (
-        message.event === WorkflowEventType.ERROR ||
-        String(message.event).toLowerCase() === 'error'
-      ) {
-        if (raiseOnError) {
-          const err = buildWorkflowStreamError(message, streamLogid);
-          const onApiError =
-            options?.onApiError || this._client.getConfig()?.onApiError;
-          if (onApiError) {
-            onApiError(err);
+    try {
+      for await (const message of result) {
+        if (
+          message.event === WorkflowEventType.ERROR ||
+          String(message.event).toLowerCase() === 'error'
+        ) {
+          if (raiseOnError) {
+            throw buildWorkflowStreamError(message, streamLogid);
           }
-          throw err;
+          yield buildWorkflowErrorEvent(message, streamLogid);
+          continue;
         }
-        yield buildWorkflowErrorEvent(message, streamLogid);
-        continue;
-      }
-      try {
-        if (message.event === WorkflowEventType.DONE) {
-          const parsed = message.data ? JSON.parse(message.data) : undefined;
-          yield new WorkflowEvent(
-            Number(message.id ?? 0) || 0,
-            WorkflowEventType.DONE,
-            parsed,
-          );
-        } else {
-          yield new WorkflowEvent(
-            Number(message.id ?? 0) || 0,
-            message.event,
-            JSON.parse(message.data),
+        try {
+          if (message.event === WorkflowEventType.DONE) {
+            const parsed = message.data ? JSON.parse(message.data) : undefined;
+            yield new WorkflowEvent(
+              Number(message.id ?? 0) || 0,
+              WorkflowEventType.DONE,
+              parsed,
+            );
+          } else {
+            yield new WorkflowEvent(
+              Number(message.id ?? 0) || 0,
+              message.event,
+              JSON.parse(message.data),
+            );
+          }
+        } catch {
+          throw new NewcozeError(
+            `Could not parse message into JSON:${message.data}`,
           );
         }
-      } catch {
-        throw new NewcozeError(
-          `Could not parse message into JSON:${message.data}`,
-        );
       }
+    } catch (err) {
+      if (err instanceof APIError) {
+        const onApiError =
+          options?.onApiError || this._client.getConfig()?.onApiError;
+        if (onApiError) {
+          onApiError(err);
+        }
+      }
+      throw err;
     }
   }
 
