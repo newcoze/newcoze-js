@@ -426,7 +426,7 @@ describe('stream contract integration (fetchAPI + core + resources)', () => {
       wfEvs.push(ev);
     }
     expect(wfEvs[0].id).toBe(0);
-    expect(wfEvs[0].data).toEqual({ error_code: 0, error_message: '12345' });
+    expect(wfEvs[0].data).toEqual({ error_code: -1, error_message: '12345' });
     expect(wfEvs[1].id).toBe(0);
 
     const chatSse = 'event: error\ndata: "plain string"\n\n';
@@ -443,7 +443,7 @@ describe('stream contract integration (fetchAPI + core + resources)', () => {
       chatEvs.push(ev);
     }
     expect(chatEvs).toEqual([
-      { event: 'error', data: { code: 0, msg: '"plain string"' } },
+      { event: 'error', data: { code: -1, msg: '"plain string"' } },
     ]);
   });
 
@@ -614,5 +614,160 @@ describe('stream contract integration (fetchAPI + core + resources)', () => {
       }
     }).rejects.toThrow(APIError);
     expect(onClientErr).toHaveBeenCalledTimes(2);
+  });
+
+  it('supports +json Content-Type (e.g. application/problem+json) on non-stream and stream requests', async () => {
+    const fakeAxios = vi.fn();
+    const client = new NewcozeAPI({
+      token: 'sk-good',
+      baseURL: 'https://api.newcoze.test',
+      axiosInstance: fakeAxios,
+    });
+
+    // Non-streaming application/problem+json with business error code
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: {
+        'Content-Type': 'application/problem+json; charset=utf-8',
+        'X-Log-Id': 'prob-log-1',
+      },
+      data: { code: 4000, msg: 'problem json error' },
+    });
+    await expect(
+      client.workflows.runs.create({ workflow_id: 'wf-1' }),
+    ).rejects.toMatchObject({
+      status: 200,
+      code: 4000,
+      msg: 'problem json error',
+      logid: 'prob-log-1',
+    });
+
+    // Streaming application/problem+json error envelope
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: {
+        'Content-Type': 'application/problem+json',
+        'X-Log-Id': 'prob-stream-log',
+      },
+      data: makeStreamBody('{"code":4100,"msg":"stream problem json"}'),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.runs.stream({ workflow_id: 'wf-1' })) {
+        // consume
+      }
+    }).rejects.toMatchObject({
+      status: 200,
+      code: 4100,
+      msg: 'stream problem json',
+      logid: 'prob-stream-log',
+    });
+  });
+
+  it('normalizes missing/0/non-numeric error_code and code to -1 when raiseOnError=false', async () => {
+    const fakeAxios = vi.fn();
+    const client = new NewcozeAPI({
+      token: 'sk-good',
+      baseURL: 'https://api.newcoze.test',
+      axiosInstance: fakeAxios,
+    });
+
+    const wfSse =
+      'id: 1\nevent: Error\ndata: {"error_message":"missing"}\n\n' +
+      'id: 2\nevent: Error\ndata: {"error_code":0,"error_message":"zero"}\n\n' +
+      'id: 3\nevent: Error\ndata: {"error_code":"abc","error_message":"nan"}\n\n';
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+      data: makeStreamBody(wfSse),
+    });
+    const wfEvs = [];
+    for await (const ev of client.workflows.runs.stream(
+      { workflow_id: 'wf-1' },
+      { raiseOnError: false },
+    )) {
+      wfEvs.push(ev);
+    }
+    expect(wfEvs.map(e => (e.data as { error_code: number }).error_code)).toEqual([
+      -1, -1, -1,
+    ]);
+
+    const chatSse =
+      'event: error\ndata: {"msg":"missing"}\n\n' +
+      'event: error\ndata: {"code":0,"msg":"zero"}\n\n' +
+      'event: error\ndata: {"code":"not-num","msg":"nan"}\n\n';
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+      data: makeStreamBody(chatSse),
+    });
+    const chatEvs = [];
+    for await (const ev of client.workflows.chat.stream(
+      { workflow_id: 'wf-c', message: 'hi' },
+      { raiseOnError: false },
+    )) {
+      chatEvs.push(ev);
+    }
+    expect(chatEvs.map(e => (e.data as { code: number }).code)).toEqual([
+      -1, -1, -1,
+    ]);
+  });
+
+  it('throws APIError and invokes onApiError on JSON parse failures in streams and unexpected 200 JSON stream body', async () => {
+    const onApiError = vi.fn();
+    const fakeAxios = vi.fn();
+    const client = new NewcozeAPI({
+      token: 'sk-good',
+      baseURL: 'https://api.newcoze.test',
+      axiosInstance: fakeAxios,
+      onApiError,
+    });
+
+    // runs.stream invalid JSON payload in Message event
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'x-log-id': 'bad-json-1' },
+      data: makeStreamBody('id: 1\nevent: Message\ndata: {invalid-json\n\n'),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.runs.stream({ workflow_id: 'wf-1' })) {
+        // consume
+      }
+    }).rejects.toBeInstanceOf(APIError);
+    expect(onApiError).toHaveBeenCalledTimes(1);
+    expect(onApiError.mock.calls[0][0]).toBeInstanceOf(APIError);
+    expect(onApiError.mock.calls[0][0].logid).toBe('bad-json-1');
+
+    // chat.stream invalid JSON payload in delta event
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'x-log-id': 'bad-json-2' },
+      data: makeStreamBody('event: conversation.message.delta\ndata: {broken\n\n'),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.chat.stream({
+        workflow_id: 'wf-c',
+        message: 'hi',
+      })) {
+        // consume
+      }
+    }).rejects.toBeInstanceOf(APIError);
+    expect(onApiError).toHaveBeenCalledTimes(2);
+    expect(onApiError.mock.calls[1][0]).toBeInstanceOf(APIError);
+    expect(onApiError.mock.calls[1][0].logid).toBe('bad-json-2');
+
+    // Stream endpoint returning HTTP 200 application/json with code=0 (not event-stream)
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'application/json', 'x-log-id': 'bad-stream-json' },
+      data: makeStreamBody('{"code":0,"msg":"ok"}'),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.runs.stream({ workflow_id: 'wf-1' })) {
+        // consume
+      }
+    }).rejects.toBeInstanceOf(APIError);
+    expect(onApiError).toHaveBeenCalledTimes(3);
+    expect(onApiError.mock.calls[2][0]).toBeInstanceOf(APIError);
+    expect(onApiError.mock.calls[2][0].logid).toBe('bad-stream-json');
   });
 });

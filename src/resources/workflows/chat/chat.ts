@@ -1,3 +1,5 @@
+import { type AxiosResponseHeaders } from 'axios';
+
 import { APIResource } from '../../resource';
 import {
   ChatEventType,
@@ -5,8 +7,18 @@ import {
   normalizeChatInputMessage,
   type StreamChatData,
 } from '../../types';
-import { APIError, NewcozeError } from '../../../error';
+import { APIError } from '../../../error';
 import { type RequestOptions } from '../../../core';
+
+function normalizeChatErrorCode(rawCode: unknown): number {
+  const numericCode =
+    typeof rawCode === 'number'
+      ? rawCode
+      : typeof rawCode === 'string' && rawCode.trim() !== ''
+        ? Number(rawCode)
+        : NaN;
+  return Number.isFinite(numericCode) && numericCode !== 0 ? numericCode : -1;
+}
 
 function buildChatStreamError(
   message: { data: string },
@@ -88,14 +100,21 @@ export class WorkflowChat extends APIResource {
             parsed = undefined;
           }
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const rec = parsed as Record<string, unknown>;
+            const finalCode = normalizeChatErrorCode(
+              rec.code ?? rec.error_code,
+            );
             yield {
               event: ChatEventType.ERROR,
-              data: parsed as { code: number; msg: string },
+              data: {
+                ...(rec as { code: number; msg: string }),
+                code: finalCode,
+              },
             };
           } else {
             yield {
               event: ChatEventType.ERROR,
-              data: { code: 0, msg: message.data },
+              data: { code: -1, msg: message.data },
             };
           }
         } else if (message.event === ChatEventType.DONE) {
@@ -118,8 +137,15 @@ export class WorkflowChat extends APIResource {
               data: JSON.parse(message.data),
             } as StreamChatData;
           } catch {
-            throw new NewcozeError(
+            throw APIError.generate(
+              200,
+              undefined,
               `Could not parse message into JSON:${message.data}`,
+              streamLogid
+                ? ({
+                    'x-log-id': streamLogid,
+                  } as unknown as AxiosResponseHeaders)
+                : undefined,
             );
           }
         }

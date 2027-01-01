@@ -153,7 +153,7 @@ describe('Workflows', () => {
       chatEvents.push(ev);
     }
     expect(chatEvents).toEqual([
-      { event: ChatEventType.ERROR, data: { code: 0, msg: 'plain text error' } },
+      { event: ChatEventType.ERROR, data: { code: -1, msg: 'plain text error' } },
     ]);
 
     async function* mockRunErrStream() {
@@ -169,7 +169,7 @@ describe('Workflows', () => {
     }
     expect(runEvents[0].event).toBe(WorkflowEventType.ERROR);
     expect(runEvents[0].data).toEqual({
-      error_code: 0,
+      error_code: -1,
       error_message: 'gateway timeout',
     });
   });

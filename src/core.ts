@@ -169,11 +169,16 @@ export class APIClient {
       const contentType = (
         getHeaderValue(responseHeaders, 'content-type') || ''
       ).toLowerCase();
+      const isJsonContentType = Boolean(
+        contentType &&
+          (contentType.includes('application/json') ||
+            contentType.includes('+json')),
+      );
       const status = response.status ?? 200;
       const isNon2xx = status < 200 || status >= 300;
 
       if (isStream) {
-        if (isNon2xx || (contentType && contentType.includes('application/json'))) {
+        if (isNon2xx || isJsonContentType) {
           // Streaming endpoints answer with text/event-stream. A JSON body here
           // is an error envelope, and because the request was made with
           // `responseType: 'stream'` the body still has to be drained before it
@@ -226,8 +231,11 @@ export class APIClient {
               responseHeaders,
             );
           }
-          throw new Errors.NewcozeError(
+          throw APIError.generate(
+            status,
+            undefined,
             `Expected a text/event-stream response for a streaming request, but received: ${raw}`,
+            responseHeaders,
           );
         }
         const streamGen = stream();
@@ -238,8 +246,18 @@ export class APIClient {
         return streamGen as Rsp;
       }
 
-      if (contentType && contentType.includes('application/json')) {
-        const result = (await json()) as unknown;
+      if (isJsonContentType) {
+        let result: unknown;
+        try {
+          result = await json();
+        } catch (parseErr) {
+          throw APIError.generate(
+            status,
+            undefined,
+            parseErr instanceof Error ? parseErr.message : String(parseErr),
+            responseHeaders,
+          );
+        }
         if (result && typeof result === 'object' && !Array.isArray(result)) {
           const rec = result as {
             code?: unknown;
@@ -308,8 +326,8 @@ export class APIClient {
       // Call the onApiError callback if provided
       // This handles network errors and other exceptions not caught above
       const onApiError = options?.onApiError || this._config?.onApiError;
-      if (onApiError) {
-        onApiError(error as APIError);
+      if (onApiError && error instanceof APIError) {
+        onApiError(error);
       }
       // Re-throw the error after calling the callback
       throw error;

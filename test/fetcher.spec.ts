@@ -381,4 +381,38 @@ describe('fetchAPI', () => {
       msg: 'bad gateway',
     });
   });
+
+  it('should return APIError on non-2xx application/problem+json and invalid JSON string bodies', async () => {
+    mockedAxios.mockRejectedValueOnce({
+      isAxiosError: true,
+      code: 'ERR_BAD_REQUEST',
+      message: 'Request failed with status code 400',
+      response: {
+        status: 400,
+        data: '{"code":4000,"msg":"problem detail","detail":{"logid":"lg-prob"}}',
+        headers: { 'content-type': 'application/problem+json' },
+      },
+    });
+    await expect(fetchAPI('https://api.example.com/data')).rejects.toMatchObject({
+      status: 400,
+      code: 4000,
+      msg: 'problem detail',
+      logid: 'lg-prob',
+    });
+
+    mockedAxios.mockRejectedValueOnce({
+      isAxiosError: true,
+      code: 'ERR_BAD_RESPONSE',
+      message: 'Request failed with status code 500',
+      response: {
+        status: 500,
+        data: '{not-valid-json',
+        headers: { 'content-type': 'application/problem+json' },
+      },
+    });
+    await expect(fetchAPI('https://api.example.com/data')).rejects.toMatchObject({
+      status: 500,
+      message: '{not-valid-json',
+    });
+  });
 });

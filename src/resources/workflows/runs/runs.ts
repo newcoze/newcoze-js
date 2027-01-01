@@ -1,10 +1,22 @@
+import { type AxiosResponseHeaders } from 'axios';
+
 import { APIResource } from '../../resource';
 import { type InterruptData, type Usage } from '../../types';
-import { APIError, NewcozeError } from '../../../error';
+import { APIError } from '../../../error';
 import { type RequestOptions } from '../../../core';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function normalizeStreamErrorCode(rawCode: unknown): number {
+  const numericCode =
+    typeof rawCode === 'number'
+      ? rawCode
+      : typeof rawCode === 'string' && rawCode.trim() !== ''
+        ? Number(rawCode)
+        : NaN;
+  return Number.isFinite(numericCode) && numericCode !== 0 ? numericCode : -1;
 }
 
 function buildWorkflowErrorEvent(
@@ -22,9 +34,14 @@ function buildWorkflowErrorEvent(
         (isRecord(parsed.detail) ? parsed.detail.logid : undefined);
       const resolvedLogid =
         streamLogid || (parsedLogid ? String(parsedLogid) : undefined);
-      const errData = resolvedLogid
-        ? ({ ...parsed, logid: resolvedLogid } as unknown as WorkflowEventError)
-        : (parsed as unknown as WorkflowEventError);
+      const finalCode = normalizeStreamErrorCode(
+        parsed.error_code ?? parsed.code,
+      );
+      const errData: WorkflowEventError = {
+        ...(parsed as unknown as WorkflowEventError),
+        error_code: finalCode,
+        ...(resolvedLogid ? { logid: resolvedLogid } : {}),
+      };
       return new WorkflowEvent(
         Number(message.id ?? 0) || 0,
         WorkflowEventType.ERROR,
@@ -38,7 +55,7 @@ function buildWorkflowErrorEvent(
     Number(message.id ?? 0) || 0,
     WorkflowEventType.ERROR,
     {
-      error_code: 0,
+      error_code: -1,
       error_message: message.data,
       ...(streamLogid ? { logid: streamLogid } : {}),
     },
@@ -143,8 +160,13 @@ export class Runs extends APIResource {
             );
           }
         } catch {
-          throw new NewcozeError(
+          throw APIError.generate(
+            200,
+            undefined,
             `Could not parse message into JSON:${message.data}`,
+            streamLogid
+              ? ({ 'x-log-id': streamLogid } as unknown as AxiosResponseHeaders)
+              : undefined,
           );
         }
       }
@@ -213,8 +235,13 @@ export class Runs extends APIResource {
             );
           }
         } catch {
-          throw new NewcozeError(
+          throw APIError.generate(
+            200,
+            undefined,
             `Could not parse message into JSON:${message.data}`,
+            streamLogid
+              ? ({ 'x-log-id': streamLogid } as unknown as AxiosResponseHeaders)
+              : undefined,
           );
         }
       }
