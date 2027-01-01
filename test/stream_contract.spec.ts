@@ -303,10 +303,41 @@ describe('stream contract integration (fetchAPI + core + resources)', () => {
       }
     }).rejects.toThrow(APIError);
     expect(onReqErr).toHaveBeenCalledTimes(1);
-    expect(onReqErr.mock.calls[0][0].logid).toBe('top-log-1');
-    expect(onReqErr.mock.calls[0][0].message).toContain('top-log-1');
+    expect(onReqErr.mock.calls[0][0].logid).toBe('hdr-lg');
+    expect(onReqErr.mock.calls[0][0].message).toContain('hdr-lg');
 
-    const chatSse = 'event: error\ndata: {"code":4000,"msg":"chat boom"}\n\n';
+    // Falls back to body logid when X-Log-Id header is absent
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream' },
+      data: makeStreamBody(wfSse),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.runs.stream(
+        { workflow_id: 'wf-1' },
+        { onApiError: onReqErr },
+      )) {
+        // consume
+      }
+    }).rejects.toMatchObject({ logid: 'top-log-1' });
+
+    // raiseOnError=false also prioritizes X-Log-Id header over body logid
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream', 'X-Log-Id': 'hdr-lg' },
+      data: makeStreamBody(wfSse),
+    });
+    const wfErrEvs = [];
+    for await (const ev of client.workflows.runs.stream(
+      { workflow_id: 'wf-1' },
+      { raiseOnError: false },
+    )) {
+      wfErrEvs.push(ev);
+    }
+    expect((wfErrEvs[0].data as { logid?: string }).logid).toBe('hdr-lg');
+
+    const chatSse =
+      'event: error\ndata: {"code":4000,"msg":"chat boom","detail":{"logid":"chat-body-lg"}}\n\n';
     fakeAxios.mockResolvedValueOnce({
       status: 200,
       headers: { 'Content-Type': 'text/event-stream', 'X-Log-Id': 'hdr-chat' },
@@ -319,8 +350,23 @@ describe('stream contract integration (fetchAPI + core + resources)', () => {
       })) {
         // consume
       }
-    }).rejects.toThrow(APIError);
+    }).rejects.toMatchObject({ logid: 'hdr-chat' });
     expect(onClientErr).toHaveBeenCalledTimes(1);
+
+    // Chat stream falls back to body detail.logid when X-Log-Id header is absent
+    fakeAxios.mockResolvedValueOnce({
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream' },
+      data: makeStreamBody(chatSse),
+    });
+    await expect(async () => {
+      for await (const _ of client.workflows.chat.stream({
+        workflow_id: 'wf-c',
+        message: 'hi',
+      })) {
+        // consume
+      }
+    }).rejects.toMatchObject({ logid: 'chat-body-lg' });
   });
 
   it('throws APIError on non-2xx non-JSON responses and handles case-insensitive headers / empty string code', async () => {

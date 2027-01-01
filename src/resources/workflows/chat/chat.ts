@@ -10,7 +10,7 @@ import { type RequestOptions } from '../../../core';
 
 function buildChatStreamError(
   message: { data: string },
-  fallbackLogid?: string,
+  streamLogid?: string,
 ): APIError {
   let parsed: Record<string, unknown> | undefined;
   try {
@@ -38,7 +38,8 @@ function buildChatStreamError(
     parsed?.detail && typeof parsed.detail === 'object'
       ? (parsed.detail as Record<string, unknown>)
       : undefined;
-  const detailLogid = parsed?.logid || detail?.logid || fallbackLogid;
+  const parsedLogid = parsed?.logid || detail?.logid;
+  const detailLogid = streamLogid || parsedLogid;
   const errBody = {
     code: Number.isFinite(numericCode) ? numericCode : 0,
     msg,
@@ -67,7 +68,7 @@ export class WorkflowChat extends APIResource {
       unknown,
       AsyncGenerator<{ event: ChatEventType; data: string }>
     >(apiUrl, payload, true, options);
-    const fallbackLogid = (result as unknown as { logid?: string })?.logid;
+    const streamLogid = (result as unknown as { logid?: string })?.logid;
 
     for await (const message of result) {
       if (
@@ -75,7 +76,7 @@ export class WorkflowChat extends APIResource {
         String(message.event).toLowerCase() === 'error'
       ) {
         if (raiseOnError) {
-          const err = buildChatStreamError(message, fallbackLogid);
+          const err = buildChatStreamError(message, streamLogid);
           const onApiError =
             options?.onApiError || this._client.getConfig()?.onApiError;
           if (onApiError) {

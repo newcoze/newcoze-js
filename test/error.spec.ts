@@ -54,7 +54,36 @@ describe('Error classes', () => {
       expect(error.code).toBe(errorBody.code);
       expect(error.msg).toBe(errorBody.msg);
       expect(error.detail).toBe(errorBody.detail.detail);
-      expect(error.logid).toBe('log-1');
+      expect(error.logid).toBe('12345');
+      expect(error.message).toContain('logid: 12345');
+    });
+
+    it('should fall back to body logid when x-log-id header is missing', () => {
+      const errorFromDetail = new APIError(
+        400,
+        {
+          code: 1001,
+          msg: 'Bad Request',
+          detail: { logid: 'detail-log-1' },
+        },
+        undefined,
+        undefined,
+      );
+      expect(errorFromDetail.logid).toBe('detail-log-1');
+      expect(errorFromDetail.message).toContain('logid: detail-log-1');
+
+      const errorFromTopLevel = new APIError(
+        400,
+        {
+          code: 1001,
+          msg: 'Bad Request',
+          logid: 'body-log-2',
+        } as unknown as ConstructorParameters<typeof APIError>[1],
+        undefined,
+        undefined,
+      );
+      expect(errorFromTopLevel.logid).toBe('body-log-2');
+      expect(errorFromTopLevel.message).toContain('logid: body-log-2');
     });
 
     it('should create correct error message', () => {

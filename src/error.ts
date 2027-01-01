@@ -60,7 +60,7 @@ export class APIError extends NewcozeError {
     this.status = status;
     this.headers = headers;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    this.logid = error?.detail?.logid || (error as any)?.logid || getHeaderValue(headers, 'x-log-id');
+    this.logid = getHeaderValue(headers, 'x-log-id') || error?.detail?.logid || (error as any)?.logid;
 
     this.code = error?.code;
     this.msg = error?.msg;
@@ -92,7 +92,7 @@ export class APIError extends NewcozeError {
         list.push(`detail: ${detail.detail}`);
       }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const logId = detail?.logid || (errorBody as any)?.logid || getHeaderValue(headers, 'x-log-id');
+      const logId = getHeaderValue(headers, 'x-log-id') || detail?.logid || (errorBody as any)?.logid;
       if (logId) {
         list.push(`logid: ${logId}`);
       }

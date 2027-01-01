@@ -7,17 +7,28 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
-function buildWorkflowErrorEvent(message: {
-  id?: string | number;
-  data: string;
-}): WorkflowEvent {
+function buildWorkflowErrorEvent(
+  message: {
+    id?: string | number;
+    data: string;
+  },
+  streamLogid?: string,
+): WorkflowEvent {
   try {
     const parsed: unknown = JSON.parse(message.data);
     if (isRecord(parsed)) {
+      const parsedLogid =
+        parsed.logid ||
+        (isRecord(parsed.detail) ? parsed.detail.logid : undefined);
+      const resolvedLogid =
+        streamLogid || (parsedLogid ? String(parsedLogid) : undefined);
+      const errData = resolvedLogid
+        ? ({ ...parsed, logid: resolvedLogid } as unknown as WorkflowEventError)
+        : (parsed as unknown as WorkflowEventError);
       return new WorkflowEvent(
         Number(message.id ?? 0) || 0,
         WorkflowEventType.ERROR,
-        parsed as unknown as WorkflowEventError,
+        errData,
       );
     }
   } catch {
@@ -29,13 +40,14 @@ function buildWorkflowErrorEvent(message: {
     {
       error_code: 0,
       error_message: message.data,
+      ...(streamLogid ? { logid: streamLogid } : {}),
     },
   );
 }
 
 function buildWorkflowStreamError(
   message: { data: string },
-  fallbackLogid?: string,
+  streamLogid?: string,
 ): APIError {
   let parsed: Record<string, unknown> | undefined;
   try {
@@ -59,10 +71,10 @@ function buildWorkflowStreamError(
     (typeof parsed?.message === 'string' && parsed.message) ||
     message.data ||
     'workflow stream error';
-  const detailLogid =
+  const parsedLogid =
     parsed?.logid ||
-    (isRecord(parsed?.detail) ? parsed?.detail?.logid : undefined) ||
-    fallbackLogid;
+    (isRecord(parsed?.detail) ? parsed?.detail?.logid : undefined);
+  const detailLogid = streamLogid || parsedLogid;
   const errBody = {
     code: Number.isFinite(numericCode) ? numericCode : 0,
     msg,
@@ -99,7 +111,7 @@ export class Runs extends APIResource {
       RunWorkflowReq,
       AsyncGenerator<{ id: string; event: WorkflowEventType; data: string }>
     >(apiUrl, params, true, options);
-    const fallbackLogid = (result as unknown as { logid?: string })?.logid;
+    const streamLogid = (result as unknown as { logid?: string })?.logid;
 
     for await (const message of result) {
       if (
@@ -107,7 +119,7 @@ export class Runs extends APIResource {
         String(message.event).toLowerCase() === 'error'
       ) {
         if (raiseOnError) {
-          const err = buildWorkflowStreamError(message, fallbackLogid);
+          const err = buildWorkflowStreamError(message, streamLogid);
           const onApiError =
             options?.onApiError || this._client.getConfig()?.onApiError;
           if (onApiError) {
@@ -115,7 +127,7 @@ export class Runs extends APIResource {
           }
           throw err;
         }
-        yield buildWorkflowErrorEvent(message);
+        yield buildWorkflowErrorEvent(message, streamLogid);
         continue;
       }
       try {
@@ -164,7 +176,7 @@ export class Runs extends APIResource {
       ResumeWorkflowReq,
       AsyncGenerator<{ id: string; event: WorkflowEventType; data: string }>
     >(apiUrl, params, true, options);
-    const fallbackLogid = (result as unknown as { logid?: string })?.logid;
+    const streamLogid = (result as unknown as { logid?: string })?.logid;
 
     for await (const message of result) {
       if (
@@ -172,7 +184,7 @@ export class Runs extends APIResource {
         String(message.event).toLowerCase() === 'error'
       ) {
         if (raiseOnError) {
-          const err = buildWorkflowStreamError(message, fallbackLogid);
+          const err = buildWorkflowStreamError(message, streamLogid);
           const onApiError =
             options?.onApiError || this._client.getConfig()?.onApiError;
           if (onApiError) {
@@ -180,7 +192,7 @@ export class Runs extends APIResource {
           }
           throw err;
         }
-        yield buildWorkflowErrorEvent(message);
+        yield buildWorkflowErrorEvent(message, streamLogid);
         continue;
       }
       try {
@@ -274,6 +286,7 @@ export interface WorkflowEventError {
   error_code: number;
   error_message: string;
   debug_url?: string;
+  logid?: string;
 }
 
 export interface WorkflowEventDone {
